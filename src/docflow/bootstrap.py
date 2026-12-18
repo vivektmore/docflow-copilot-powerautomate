@@ -6,6 +6,7 @@ from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
+from psycopg import sql
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
@@ -36,16 +37,12 @@ def ensure_postgres_app_role(engine: Engine, app_password: str) -> None:
         return
     with engine.begin() as conn:
         exists = conn.execute(text("SELECT 1 FROM pg_roles WHERE rolname = 'docflow_app'")).scalar()
-        if exists:
-            conn.execute(
-                text("ALTER ROLE docflow_app WITH LOGIN PASSWORD :pw"),
-                {"pw": app_password},
-            )
-        else:
-            conn.execute(
-                text("CREATE ROLE docflow_app WITH LOGIN PASSWORD :pw"),
-                {"pw": app_password},
-            )
+        verb = "ALTER" if exists else "CREATE"
+        stmt = sql.SQL("{} ROLE docflow_app WITH LOGIN PASSWORD {}").format(
+            sql.SQL(verb),
+            sql.Literal(app_password),
+        )
+        conn.exec_driver_sql(stmt.as_string())
         conn.execute(text("GRANT docflow_rw TO docflow_app"))
 
 
