@@ -4,7 +4,7 @@ terraform {
   required_providers {
     azurerm = {
       source  = "hashicorp/azurerm"
-      version = "~> 4.0"
+      version = "~> 5.16"
     }
     azuread = {
       source  = "hashicorp/azuread"
@@ -54,6 +54,7 @@ resource "azurerm_container_app_environment" "main" {
   name                       = "cae-m365-docflow-agent"
   location                   = azurerm_resource_group.main.location
   resource_group_name        = azurerm_resource_group.main.name
+  logs_destination           = "log-analytics"
   log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
   tags                       = merge(local.common_tags, var.tags)
 
@@ -212,6 +213,10 @@ resource "azurerm_container_app" "app" {
         failure_count_threshold = 24
       }
     }
+  }
+
+  lifecycle {
+    ignore_changes = [template[0].container[1].image]
   }
 }
 
