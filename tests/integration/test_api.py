@@ -1,0 +1,58 @@
+"""API integration tests for health, connector endpoints, and SharePoint listing."""
+
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+
+def test_health_ui_and_full_connector_lifecycle(api_client: TestClient) -> None:
+    assert api_client.get("/health").status_code == 200
+    assert "Swanvik Document Flow Agent" in api_client.get("/").text
+
+    # Missing API key rejected
+    assert (
+        api_client.post(
+            "/api/v1/documents/classify",
+            json={"filename": "a.pdf", "content_text": "hello"},
+        ).status_code
+        == 401
+    )
+
+    headers = {"X-API-Key": "test-connector-key"}
+    res = api_client.post(
+        "/api/v1/documents/classify",
+        headers=headers,
+        json={
+            "filename": "inv-api.pdf",
+            "subject": "Invoice",
+            "content_text": (
+                "Invoice Number: INV-777\nVendor: Northstar\n"
+                "Total USD: $12,000.00\nDue Date: 2027-01-20"
+            ),
+        },
+    )
+    assert res.status_code == 200
+    doc_id = res.json()["document_id"]
+    assert res.json()["status"] == "needs_info"
+
+    c = api_client.post(
+        f"/api/v1/documents/{doc_id}/complete",
+        headers=headers,
+        json={"fields": {"cost_center": "CC-FIN-99"}},
+    )
+    assert c.status_code == 200
+    assert c.json()["status"] == "awaiting_approval"
+
+    a = api_client.post(
+        f"/api/v1/documents/{doc_id}/approve",
+        headers=headers,
+        json={"approved": True, "approver_email": "lead@swanvik-group.example.com"},
+    )
+    assert a.status_code == 200
+    assert a.json()["status"] == "filed"
+
+    docs = api_client.get("/api/v1/documents", headers=headers)
+    assert len(docs.json()["documents"]) == 1
+
+    sp = api_client.get("/api/v1/sharepoint/libraries", headers=headers)
+    assert len(sp.json()["files"]) == 1

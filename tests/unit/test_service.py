@@ -1,0 +1,89 @@
+"""Unit tests for DocFlowService workflows: dedup, missing fields, approvals, provider fallback."""
+
+from __future__ import annotations
+
+import pytest
+from sqlalchemy.orm import Session, sessionmaker
+
+from docflow.config import Settings
+from docflow.errors import DocumentStateError, ProviderError
+from docflow.models import (
+    ApproveDocumentRequest,
+    ClassifyDocumentRequest,
+    CompleteFieldsRequest,
+)
+from docflow.providers import ExtractionResult
+from docflow.service import DocFlowService
+from docflow.sharepoint import LocalSharePointClient
+
+
+def test_missing_fields_then_high_value_approval_then_filed(service: DocFlowService) -> None:
+    first = service.classify_and_process(
+        ClassifyDocumentRequest(
+            filename="inv-big.pdf",
+            subject="Equipment Invoice",
+            source_message_id="msg-big-1",
+            content_text=(
+                "Invoice Number: INV-999\nVendor: Apex Gear\n"
+                "Total USD: $15,000.00\nDue Date: 2027-01-20"
+            ),
+        )
+    )
+    assert first.status == "needs_info"
+    assert first.missing_fields == ["cost_center"]
+    assert first.adaptive_card is not None
+
+    # Duplicate trigger returns same document idempotently
+    dup = service.classify_and_process(
+        ClassifyDocumentRequest(
+            filename="inv-big.pdf",
+            subject="Equipment Invoice",
+            source_message_id="msg-big-1",
+            content_text="different text ignored because source_message_id matches",
+        )
+    )
+    assert dup.duplicate is True
+    assert dup.document_id == first.document_id
+
+    # Supplying missing cost_center triggers approval gate because amount >= $10k
+    completed = service.complete_missing_fields(
+        first.document_id, CompleteFieldsRequest(fields={"cost_center": "CC-CAP-10"})
+    )
+    assert completed.status == "awaiting_approval"
+    assert completed.requires_approval is True
+
+    # Approving files to SharePoint
+    approved = service.approve_document(
+        first.document_id,
+        ApproveDocumentRequest(
+            approved=True, approver_email="cfo@swanvik-group.example.com", comment="Looks good"
+        ),
+    )
+    assert approved.status == "filed"
+    assert approved.sharepoint_path is not None
+
+    # Re-approving a filed document raises DocumentStateError
+    with pytest.raises(DocumentStateError):
+        service.approve_document(
+            first.document_id,
+            ApproveDocumentRequest(approved=False, approver_email="cfo@swanvik-group.example.com"),
+        )
+
+
+def test_provider_failure_routes_safely_to_manual_review(
+    session_factory: sessionmaker[Session], settings: Settings
+) -> None:
+    class _BrokenProvider:
+        name = "broken"
+        model_name = "broken"
+
+        def classify_and_extract(
+            self, filename: str, subject: str, content_text: str
+        ) -> ExtractionResult:
+            del filename, subject, content_text
+            raise ProviderError("503 upstream")
+
+    svc = DocFlowService(session_factory, _BrokenProvider(), LocalSharePointClient(), settings)
+    out = svc.classify_and_process(ClassifyDocumentRequest(filename="a.pdf", content_text="hello"))
+    assert out.status == "manual_review"
+    assert out.target_library == "Intake/ManualReview"

@@ -1,0 +1,84 @@
+{
+  "name": "Swanvik-Outlook-Document-Intake",
+  "description": "Scrubbed Power Automate flow: triggers on Outlook emails with attachments, calls Swanvik Document Flow Custom Connector, and posts Teams Adaptive Cards when metadata or approval is needed.",
+  "parameters": {
+    "connectorHost": "REPLACE_WITH_CONTAINER_APP_FQDN",
+    "teamsChannelName": "Document Intake",
+    "sharedMailbox": "intake@swanvik-group.example.com"
+  },
+  "definition": {
+    "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+    "triggers": {
+      "When_a_new_email_arrives_V3": {
+        "type": "OpenApiConnectionNotification",
+        "inputs": {
+          "host": { "connectionName": "shared_office365" },
+          "parameters": {
+            "folderPath": "Inbox",
+            "includeAttachments": true,
+            "onlyWithAttachments": true
+          }
+        }
+      }
+    },
+    "actions": {
+      "For_each_attachment": {
+        "type": "Foreach",
+        "foreach": "@triggerOutputs()?['body/attachments']",
+        "actions": {
+          "Classify_and_File_Document": {
+            "type": "OpenApiConnection",
+            "inputs": {
+              "host": { "connectionName": "swanvik_docflow_connector" },
+              "parameters": {
+                "body": {
+                  "filename": "@items('For_each_attachment')?['name']",
+                  "content_text": "@base64ToString(items('For_each_attachment')?['contentBytes'])",
+                  "sender_email": "@triggerOutputs()?['body/from']",
+                  "subject": "@triggerOutputs()?['body/subject']",
+                  "source_channel": "outlook",
+                  "source_message_id": "@triggerOutputs()?['body/internetMessageId']"
+                }
+              }
+            }
+          },
+          "Switch_on_Status": {
+            "type": "Switch",
+            "expression": "@body('Classify_and_File_Document')?['status']",
+            "cases": {
+              "Needs_Info": {
+                "case": "needs_info",
+                "actions": {
+                  "Post_Missing_Fields_Card_in_Teams": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": { "connectionName": "shared_teams" },
+                      "parameters": {
+                        "card": "@body('Classify_and_File_Document')?['adaptive_card']"
+                      }
+                    }
+                  }
+                }
+              },
+              "Awaiting_Approval": {
+                "case": "awaiting_approval",
+                "actions": {
+                  "Post_Approval_Card_in_Teams": {
+                    "type": "OpenApiConnection",
+                    "inputs": {
+                      "host": { "connectionName": "shared_teams" },
+                      "parameters": {
+                        "card": "@body('Classify_and_File_Document')?['adaptive_card']"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "default": { "actions": {} }
+          }
+        }
+      }
+    }
+  }
+}

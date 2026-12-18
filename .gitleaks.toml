@@ -1,0 +1,9 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secret local development values"
+regexTarget = "match"
+regexes = [
+    '''dcf_local_development_key_not_secret''',
+]

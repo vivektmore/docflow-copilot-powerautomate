@@ -1,0 +1,102 @@
+{
+  "swagger": "2.0",
+  "info": {
+    "title": "Swanvik Document Flow Connector",
+    "description": "Custom Connector for Copilot Studio and Power Automate to classify, validate, approve, and file documents into SharePoint.",
+    "version": "1.0.0"
+  },
+  "host": "REPLACE_WITH_CONTAINER_APP_FQDN",
+  "basePath": "/",
+  "schemes": ["https"],
+  "consumes": ["application/json"],
+  "produces": ["application/json"],
+  "securityDefinitions": {
+    "api_key": {
+      "type": "apiKey",
+      "in": "header",
+      "name": "X-API-Key"
+    }
+  },
+  "security": [{ "api_key": [] }],
+  "paths": {
+    "/api/v1/documents/classify": {
+      "post": {
+        "operationId": "ClassifyAndFileDocument",
+        "summary": "Classify an incoming document, extract metadata, and file or request missing fields",
+        "parameters": [
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["filename", "content_text"],
+              "properties": {
+                "filename": { "type": "string" },
+                "content_text": { "type": "string" },
+                "sender_email": { "type": "string" },
+                "subject": { "type": "string" },
+                "source_channel": { "type": "string", "default": "outlook" },
+                "source_message_id": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Classification and filing outcome with optional Adaptive Card" }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/complete": {
+      "post": {
+        "operationId": "CompleteMissingFields",
+        "summary": "Supply missing metadata fields collected from a Teams user",
+        "parameters": [
+          { "name": "document_id", "in": "path", "required": true, "type": "integer" },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["fields"],
+              "properties": {
+                "fields": { "type": "object" },
+                "submitted_by": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Updated document status after metadata completion" }
+        }
+      }
+    },
+    "/api/v1/documents/{document_id}/approve": {
+      "post": {
+        "operationId": "ApproveDocumentFiling",
+        "summary": "Approve or reject a high-value document awaiting manager sign-off",
+        "parameters": [
+          { "name": "document_id", "in": "path", "required": true, "type": "integer" },
+          {
+            "name": "body",
+            "in": "body",
+            "required": true,
+            "schema": {
+              "type": "object",
+              "required": ["approved", "approver_email"],
+              "properties": {
+                "approved": { "type": "boolean" },
+                "approver_email": { "type": "string" },
+                "comment": { "type": "string" }
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": { "description": "Approval decision and final SharePoint filing path" }
+        }
+      }
+    }
+  }
+}

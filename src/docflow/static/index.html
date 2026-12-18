@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Swanvik Document Flow Agent</title>
+  <style>
+    :root { --bg:#f3f4f6; --card:#fff; --ms:#464eb8; --text:#111827; --muted:#6b7280; --border:#e5e7eb; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); }
+    header { background:var(--ms); color:#fff; padding:14px 20px; display:flex; justify-content:space-between; align-items:center; }
+    header h1 { margin:0; font-size:18px; }
+    main { display:grid; grid-template-columns:1fr 1.15fr; gap:16px; padding:16px; max-width:1320px; margin:0 auto; }
+    .panel { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+    textarea, input, button { font:inherit; padding:8px 10px; border-radius:6px; border:1px solid var(--border); }
+    textarea { min-height:140px; width:100%; }
+    button { background:var(--ms); color:#fff; border:none; cursor:pointer; font-weight:600; }
+    button.secondary { background:#4b5563; }
+    .card { border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:13px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:600; background:#e5e7eb; }
+    .badge.filed { background:#dcfce7; color:#166534; }
+    .badge.needs_info { background:#fef3c7; color:#92400e; }
+    .badge.awaiting_approval { background:#fee2e2; color:#991b1b; }
+    footer { text-align:center; font-size:12px; color:var(--muted); padding:10px 16px 20px; }
+    @media (max-width:900px) { main { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>Swanvik Document Flow Agent</h1>
+      <div style="font-size:12px; opacity:0.9;">Copilot Studio &middot; Power Automate &middot; Azure AI Foundry &middot; SharePoint</div>
+    </div>
+    <div>
+      <input id="apiKey" type="text" value="dcf_local_development_key_not_secret" style="width:260px; font-size:12px;" />
+      <button class="secondary" onclick="refreshAll()">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel">
+      <strong>Teams / Outlook Document Intake Simulator</strong>
+      <input id="filename" type="text" value="invoice-acme-2026.pdf" />
+      <textarea id="contentText">Invoice Number: INV-2026-4412
+Vendor: Northstar Logistics
+Total USD: $14,800.00
+Due Date: 2026-12-28</textarea>
+      <div style="display:flex; gap:8px;">
+        <button onclick="submitDoc()">Classify &amp; File via Connector</button>
+      </div>
+      <div id="lastResult" class="card" style="white-space:pre-wrap;"></div>
+    </section>
+
+    <section class="panel">
+      <strong>Documents &amp; SharePoint Libraries</strong>
+      <div id="docsList" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </section>
+  </main>
+
+  <footer>Swanvik Group is a fictional operating group used as the reference business; all data is synthetic.</footer>
+
+  <script>
+    function headers() {
+      return { 'Content-Type': 'application/json', 'X-API-Key': document.getElementById('apiKey').value.trim() };
+    }
+    async function submitDoc() {
+      const res = await fetch('/api/v1/documents/classify', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({
+          filename: document.getElementById('filename').value.trim(),
+          content_text: document.getElementById('contentText').value.trim(),
+          source_channel: 'teams'
+        })
+      });
+      const data = await res.json();
+      document.getElementById('lastResult').textContent = JSON.stringify(data, null, 2);
+      refreshAll();
+    }
+    async function completeField(docId, field) {
+      const val = prompt(`Enter value for ${field}:`);
+      if (!val) return;
+      await fetch(`/api/v1/documents/${docId}/complete`, {
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({ fields: { [field]: val } })
+      });
+      refreshAll();
+    }
+    async function decideApproval(docId, approved) {
+      await fetch(`/api/v1/documents/${docId}/approve`, {
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({ approved, approver_email: 'finance.lead@swanvik-group.example.com' })
+      });
+      refreshAll();
+    }
+    async function refreshAll() {
+      const res = await fetch('/api/v1/documents', { headers: headers() });
+      const data = await res.json();
+      const box = document.getElementById('docsList');
+      box.innerHTML = (data.documents || []).map(d => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between;">
+            <strong>#${d.id} ${d.filename} (${d.doc_type})</strong>
+            <span class="badge ${d.status}">${d.status}</span>
+          </div>
+          <div>Library: <code>${d.target_library}</code> ${d.sharepoint_path ? '&rarr; ' + d.sharepoint_path : ''}</div>
+          ${d.missing_fields?.length ? `<div style="margin-top:6px;">Missing: ${d.missing_fields.map(f => `<button class="secondary" onclick="completeField(${d.id}, '${f}')">Fill ${f}</button>`).join(' ')}</div>` : ''}
+          ${d.status === 'awaiting_approval' ? `<div style="margin-top:6px;"><button onclick="decideApproval(${d.id}, true)">Approve</button> <button class="secondary" onclick="decideApproval(${d.id}, false)">Reject</button></div>` : ''}
+        </div>
+      `).join('');
+    }
+    refreshAll();
+  </script>
+</body>
+</html>

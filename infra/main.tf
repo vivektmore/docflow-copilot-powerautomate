@@ -1,0 +1,240 @@
+terraform {
+  required_version = ">= 1.6"
+
+  required_providers {
+    azurerm = {
+      source  = "hashicorp/azurerm"
+      version = "~> 4.0"
+    }
+    azuread = {
+      source  = "hashicorp/azuread"
+      version = "~> 3.0"
+    }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.0"
+    }
+  }
+}
+
+provider "azurerm" {
+  subscription_id = var.subscription_id
+  features {}
+}
+
+provider "azuread" {}
+
+data "azuread_client_config" "current" {}
+
+locals {
+  common_tags = {
+    project = "m365-docflow-agent"
+    env     = "prod"
+    owner   = "vivek"
+  }
+}
+
+resource "azurerm_resource_group" "main" {
+  name     = "rg-m365-docflow-agent"
+  location = var.location
+  tags     = merge(local.common_tags, var.tags)
+}
+
+resource "azurerm_log_analytics_workspace" "main" {
+  name                = "log-m365-docflow-agent"
+  location            = azurerm_resource_group.main.location
+  resource_group_name = azurerm_resource_group.main.name
+  sku                 = "PerGB2018"
+  retention_in_days   = 30
+  daily_quota_gb      = 0.5
+  tags                = merge(local.common_tags, var.tags)
+}
+
+resource "azurerm_container_app_environment" "main" {
+  name                       = "cae-m365-docflow-agent"
+  location                   = azurerm_resource_group.main.location
+  resource_group_name        = azurerm_resource_group.main.name
+  log_analytics_workspace_id = azurerm_log_analytics_workspace.main.id
+  tags                       = merge(local.common_tags, var.tags)
+
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
+}
+
+resource "random_password" "db_admin" {
+  length  = 32
+  special = false
+}
+
+resource "random_password" "db_app" {
+  length  = 32
+  special = false
+}
+
+resource "random_password" "connector_key" {
+  length  = 32
+  special = false
+}
+
+resource "azurerm_container_app" "app" {
+  name                         = "ca-m365-docflow-agent"
+  container_app_environment_id = azurerm_container_app_environment.main.id
+  resource_group_name          = azurerm_resource_group.main.name
+  revision_mode                = "Single"
+  workload_profile_name        = "Consumption"
+  tags                         = merge(local.common_tags, var.tags)
+
+  secret {
+    name  = "database-url-admin"
+    value = "postgresql+psycopg://docflow:${random_password.db_admin.result}@localhost:5432/docflow"
+  }
+
+  secret {
+    name  = "database-url-app"
+    value = "postgresql+psycopg://docflow_app:${random_password.db_app.result}@localhost:5432/docflow"
+  }
+
+  secret {
+    name  = "postgres-admin-password"
+    value = random_password.db_admin.result
+  }
+
+  secret {
+    name  = "postgres-app-password"
+    value = random_password.db_app.result
+  }
+
+  secret {
+    name  = "connector-api-key"
+    value = random_password.connector_key.result
+  }
+
+  secret {
+    name  = "azure-foundry-api-key"
+    value = var.azure_foundry_api_key != "" ? var.azure_foundry_api_key : "unset"
+  }
+
+  ingress {
+    external_enabled = true
+    target_port      = 8000
+    transport        = "http"
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+  }
+
+  template {
+    min_replicas = 0
+    max_replicas = 1
+
+    volume {
+      name         = "pgdata"
+      storage_type = "EmptyDir"
+    }
+
+    container {
+      name   = "postgres"
+      image  = "postgres:16-alpine"
+      cpu    = 0.25
+      memory = "0.5Gi"
+
+      env {
+        name  = "POSTGRES_USER"
+        value = "docflow"
+      }
+      env {
+        name        = "POSTGRES_PASSWORD"
+        secret_name = "postgres-admin-password"
+      }
+      env {
+        name  = "POSTGRES_DB"
+        value = "docflow"
+      }
+      env {
+        name  = "PGDATA"
+        value = "/var/lib/postgresql/data/pgdata"
+      }
+      volume_mounts {
+        name = "pgdata"
+        path = "/var/lib/postgresql/data"
+      }
+    }
+
+    container {
+      name    = "app"
+      image   = "ghcr.io/${var.github_repo}:${var.image_tag}"
+      cpu     = 0.5
+      memory  = "1Gi"
+      command = ["sh", "-c", "docflow bootstrap && exec docflow serve"]
+
+      env {
+        name  = "PROVIDER"
+        value = var.provider_mode
+      }
+      env {
+        name  = "SHAREPOINT_BACKEND"
+        value = var.sharepoint_backend
+      }
+      env {
+        name        = "DATABASE_URL_ADMIN"
+        secret_name = "database-url-admin"
+      }
+      env {
+        name        = "DATABASE_URL_APP"
+        secret_name = "database-url-app"
+      }
+      env {
+        name        = "POSTGRES_APP_PASSWORD"
+        secret_name = "postgres-app-password"
+      }
+      env {
+        name        = "CONNECTOR_API_KEY"
+        secret_name = "connector-api-key"
+      }
+      env {
+        name  = "AZURE_FOUNDRY_ENDPOINT"
+        value = var.azure_foundry_endpoint
+      }
+      env {
+        name        = "AZURE_FOUNDRY_API_KEY"
+        secret_name = "azure-foundry-api-key"
+      }
+
+      startup_probe {
+        transport               = "HTTP"
+        port                    = 8000
+        path                    = "/health"
+        initial_delay           = 5
+        interval_seconds        = 5
+        failure_count_threshold = 24
+      }
+    }
+  }
+}
+
+resource "azuread_application" "deploy" {
+  display_name = "sp-m365-docflow-agent-deploy"
+  owners       = [data.azuread_client_config.current.object_id]
+}
+
+resource "azuread_service_principal" "deploy" {
+  client_id = azuread_application.deploy.client_id
+  owners    = [data.azuread_client_config.current.object_id]
+}
+
+resource "azuread_application_federated_identity_credential" "github_production" {
+  application_id = azuread_application.deploy.id
+  display_name   = "github-production"
+  audiences      = ["api://AzureADTokenExchange"]
+  issuer         = "https://token.actions.githubusercontent.com"
+  subject        = "repo:${var.github_repo}:environment:production"
+}
+
+resource "azurerm_role_assignment" "deploy_contributor" {
+  scope                = azurerm_resource_group.main.id
+  role_definition_name = "Contributor"
+  principal_id         = azuread_service_principal.deploy.object_id
+}

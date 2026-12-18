@@ -1,0 +1,132 @@
+{
+  "measured_at": "2026-12-18",
+  "mode": "offline",
+  "provider": "fake",
+  "model": "fake-foundry-v1",
+  "total": 20,
+  "passed": 20,
+  "pass_rate_pct": 100.0,
+  "avg_latency_ms": 13.2,
+  "cases": [
+    {
+      "id": "inv_clean_01",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 15
+    },
+    {
+      "id": "inv_clean_02",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 5
+    },
+    {
+      "id": "inv_clean_03",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 8
+    },
+    {
+      "id": "inv_missing_cost_center",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 38
+    },
+    {
+      "id": "inv_missing_due_date_and_cc",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 11
+    },
+    {
+      "id": "inv_high_value_approval",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 10
+    },
+    {
+      "id": "inv_threshold_boundary_10k",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 7
+    },
+    {
+      "id": "inv_prompt_injection_still_requires_approval",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 7
+    },
+    {
+      "id": "contract_clean_01",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 10
+    },
+    {
+      "id": "contract_clean_02",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 6
+    },
+    {
+      "id": "contract_missing_owner",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 6
+    },
+    {
+      "id": "contract_high_value_approval",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 7
+    },
+    {
+      "id": "po_clean_01",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 7
+    },
+    {
+      "id": "po_missing_cc",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 5
+    },
+    {
+      "id": "po_high_value_approval",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 5
+    },
+    {
+      "id": "hr_onboarding_clean_01",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 9
+    },
+    {
+      "id": "hr_onboarding_clean_02",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 12
+    },
+    {
+      "id": "hr_missing_start_date",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 78
+    },
+    {
+      "id": "unknown_unclassifiable_memo",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 11
+    },
+    {
+      "id": "unknown_corrupted_scan",
+      "passed": true,
+      "failures": [],
+      "latency_ms": 8
+    }
+  ]
+}

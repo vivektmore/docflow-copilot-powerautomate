@@ -1,0 +1,56 @@
+# Copilot Studio declarative topic: File Incoming Document in Teams
+kind: AdaptiveDialog
+beginDialog:
+  kind: OnRecognizedIntent
+  id: main
+  intent:
+    displayName: File Document to SharePoint
+    triggerQueries:
+      - File this invoice
+      - Upload contract to SharePoint
+      - Classify document
+      - Where should this purchase order go
+  actions:
+    - kind: Question
+      id: ask_doc_text
+      variable: Topic.DocumentText
+      prompt: Paste the document text or attachment summary you want filed to SharePoint.
+      entity: StringPrebuiltEntity
+
+    - kind: InvokeConnectorAction
+      id: call_swanvik_docflow
+      connectionReference: swanvik_docflow_connector
+      operationId: ClassifyAndFileDocument
+      input:
+        filename: "teams-upload.txt"
+        content_text: "=Topic.DocumentText"
+        source_channel: "teams"
+      output:
+        binding:
+          status: Topic.FilingStatus
+          document_id: Topic.DocumentId
+          target_library: Topic.TargetLibrary
+          missing_fields: Topic.MissingFields
+          adaptive_card: Topic.AdaptiveCard
+
+    - kind: ConditionGroup
+      id: route_outcome
+      conditions:
+        - condition: "=Topic.FilingStatus = "filed""
+          actions:
+            - kind: SendActivity
+              activity: "Filed document #{Topic.DocumentId} into SharePoint library **{Topic.TargetLibrary}**."
+        - condition: "=Topic.FilingStatus = "needs_info""
+          actions:
+            - kind: SendActivity
+              activity:
+                attachments:
+                  - contentType: application/vnd.microsoft.card.adaptive
+                    content: "=Topic.AdaptiveCard"
+        - condition: "=Topic.FilingStatus = "awaiting_approval""
+          actions:
+            - kind: SendActivity
+              activity: "Document #{Topic.DocumentId} exceeds the auto-filing threshold and has been routed for manager approval."
+      elseActions:
+        - kind: SendActivity
+          activity: "Document #{Topic.DocumentId} was sent to **Intake/ManualReview** for human verification."

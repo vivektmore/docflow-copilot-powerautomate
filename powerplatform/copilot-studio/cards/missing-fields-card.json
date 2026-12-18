@@ -1,0 +1,30 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "Swanvik Document Flow — Missing Metadata Required",
+      "weight": "Bolder",
+      "size": "Medium"
+    },
+    {
+      "type": "TextBlock",
+      "text": "Provide the missing fields below so this document can be filed into SharePoint.",
+      "wrap": true
+    },
+    {
+      "type": "Input.Text",
+      "id": "cost_center",
+      "label": "Cost Center (e.g. CC-FIN-100)",
+      "placeholder": "CC-FIN-100"
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Submit Metadata & File"
+    }
+  ]
+}
