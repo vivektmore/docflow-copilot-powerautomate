@@ -64,7 +64,7 @@ Microsoft Copilot Studio, Power Automate, OpenAPI 2.0 Custom Connector, Python 3
 - `docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md`
 
 ## Deploy to Azure
-Provision the Azure Container App (with Postgres 16 sidecar and `min_replicas = 0`) from `infra/` via `terraform init && terraform apply` (set `budget_contact_emails` in a git-ignored `terraform.tfvars` so the $20/$40 budget alerts reach you), then push a semantic version tag (`git tag v1.0.0 && git push origin v1.0.0`) to trigger `.github/workflows/deploy.yml` (GHCR push, Azure OIDC update, and `/health` + smoke verification). Tear down all cloud resources cleanly at any time with `terraform destroy` inside `infra/`.
+Provision the Azure Container App (with Postgres 16 sidecar and `min_replicas = 0`) from `infra/` via `terraform init && terraform apply` (set `budget_contact_emails` and `monthly_budget_amount`, in your subscription's billing currency, in a git-ignored `terraform.tfvars`; alerts go out at 50% and 100% of it), then push a semantic version tag (`git tag v1.0.0 && git push origin v1.0.0`) to trigger `.github/workflows/deploy.yml` (GHCR push, Azure OIDC update, and `/health` + smoke verification). Tear down all cloud resources cleanly at any time with `terraform destroy` inside `infra/`.
 
 ## Possible Next Steps
 - Import the scrubbed Power Platform artifacts into a Microsoft 365 Developer tenant and wire live Graph SharePoint filing.
