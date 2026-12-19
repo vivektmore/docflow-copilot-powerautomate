@@ -1,6 +1,6 @@
 # Implementation Plan — Swanvik Document Flow Agent (`docflow-copilot-powerautomate`)
 
-> Companion to `docs/specs/2026-12-16-m365-docflow-agent-design.md`.
+> Companion to `docs/specs/2026-12-16-docflow-copilot-powerautomate-design.md`.
 
 ## Phase 1: Foundation, Scrubbing Guard & Power Platform Artifacts
 - Initialize `pyproject.toml` (Python 3.12, `uv`, `ruff`, `mypy --strict`, `pytest-cov >= 80%`).

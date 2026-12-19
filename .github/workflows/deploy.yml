@@ -74,8 +74,8 @@ jobs:
       - name: Update the app container
         run: |
           az containerapp update \
-            --name ca-m365-docflow-agent \
-            --resource-group rg-m365-docflow-agent \
+            --name ca-docflow-copilot-powerautomate \
+            --resource-group rg-docflow-copilot-powerautomate \
             --container-name app \
             --image "${IMAGE}:${{ needs.image.outputs.sha_tag }}" \
             --output none

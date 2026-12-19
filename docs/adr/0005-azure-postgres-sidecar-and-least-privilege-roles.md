@@ -9,7 +9,7 @@ Keeping infrastructure idle costs near zero while preserving least-privilege dat
 
 ## Decision
 
-Deploy `ca-m365-docflow-agent` on Azure Container Apps Consumption with `min_replicas = 0`, a `postgres:16-alpine` sidecar on `EmptyDir`, and least-privilege `docflow_app` DB role configured during `docflow bootstrap`.
+Deploy `ca-docflow-copilot-powerautomate` on Azure Container Apps Consumption with `min_replicas = 0`, a `postgres:16-alpine` sidecar on `EmptyDir`, and least-privilege `docflow_app` DB role configured during `docflow bootstrap`.
 
 ## Consequences
 
