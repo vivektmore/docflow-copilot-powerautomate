@@ -28,7 +28,7 @@ data "azuread_client_config" "current" {}
 
 locals {
   common_tags = {
-    project = "m365-docflow-agent"
+    project = "docflow-copilot-powerautomate"
     env     = "prod"
     owner   = "vivek"
   }
