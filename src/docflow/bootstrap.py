@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 
 from alembic import command
 from alembic.config import Config
@@ -10,14 +9,12 @@ from psycopg import sql
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session, sessionmaker
 
-from docflow.config import Settings
+from docflow.config import PROJECT_DIR, Settings
 from docflow.db import build_engine, build_session_factory, session_scope
 from docflow.models import Base, DocumentRecord
 from docflow.providers import FakeFoundryProvider
 from docflow.service import DocFlowService
 from docflow.sharepoint import LocalSharePointClient
-
-ALEMBIC_INI_PATH = Path(__file__).resolve().parents[2] / "alembic.ini"
 
 
 def run_migrations(database_url: str) -> None:
@@ -27,7 +24,8 @@ def run_migrations(database_url: str) -> None:
         engine.dispose()
         return
 
-    cfg = Config(str(ALEMBIC_INI_PATH))
+    cfg = Config(str(PROJECT_DIR / "alembic.ini"))
+    cfg.set_main_option("script_location", str(PROJECT_DIR / "migrations"))
     cfg.set_main_option("sqlalchemy.url", database_url)
     command.upgrade(cfg, "head")
 
