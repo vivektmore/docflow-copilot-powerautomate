@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 CONFIDENCE_FLOOR = 0.80
@@ -14,7 +16,7 @@ class DocumentPolicy:
     library: str
     required_fields: tuple[str, ...]
     amount_field: str | None = None
-    approval_threshold_usd: float | None = None
+    approval_threshold_usd: Decimal | None = None
 
 
 POLICIES: dict[str, DocumentPolicy] = {
@@ -29,7 +31,7 @@ POLICIES: dict[str, DocumentPolicy] = {
             "cost_center",
         ),
         amount_field="total_amount_usd",
-        approval_threshold_usd=10_000.0,
+        approval_threshold_usd=Decimal("10000"),
     ),
     "contract": DocumentPolicy(
         doc_type="contract",
@@ -42,14 +44,14 @@ POLICIES: dict[str, DocumentPolicy] = {
             "owner_email",
         ),
         amount_field="contract_value_usd",
-        approval_threshold_usd=25_000.0,
+        approval_threshold_usd=Decimal("25000"),
     ),
     "purchase_order": DocumentPolicy(
         doc_type="purchase_order",
         library="Operations/PurchaseOrders",
         required_fields=("vendor_name", "po_number", "total_amount_usd", "cost_center"),
         amount_field="total_amount_usd",
-        approval_threshold_usd=15_000.0,
+        approval_threshold_usd=Decimal("15000"),
     ),
     "hr_onboarding": DocumentPolicy(
         doc_type="hr_onboarding",
@@ -98,9 +100,16 @@ def evaluate_filing_policy(
         )
 
     if policy.amount_field and policy.approval_threshold_usd is not None:
-        raw_amount = metadata.get(policy.amount_field)
-        amount = _parse_float(raw_amount)
-        if amount is not None and amount >= policy.approval_threshold_usd:
+        amount = parse_amount(metadata.get(policy.amount_field))
+        if amount is None:
+            # Fail closed: an amount we cannot read must never skip the approval gate.
+            return RoutingDecision(
+                status="needs_info",
+                target_library=policy.library,
+                missing_fields=[policy.amount_field],
+                requires_approval=False,
+            )
+        if amount >= policy.approval_threshold_usd:
             return RoutingDecision(
                 status="awaiting_approval",
                 target_library=policy.library,
@@ -209,13 +218,24 @@ def build_approval_card(
     }
 
 
-def _parse_float(value: Any) -> float | None:
-    if isinstance(value, (int, float)):
-        return float(value)
-    if isinstance(value, str):
-        cleaned = value.replace("$", "").replace(",", "").strip()
-        try:
-            return float(cleaned)
-        except ValueError:
-            return None
-    return None
+_AMOUNT_RE = re.compile(r"^\$?\s*-?\d+(?:\.\d+)?$")
+
+
+def parse_amount(value: Any) -> Decimal | None:
+    """Parse a USD amount like ``$12,500.00`` exactly; return None if it can't be read."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return Decimal(value)
+    if isinstance(value, float):
+        value = repr(value)
+    if not isinstance(value, str):
+        return None
+    cleaned = value.replace(",", "").strip()
+    if not _AMOUNT_RE.match(cleaned):
+        return None
+    try:
+        amount = Decimal(cleaned.lstrip("$").strip())
+    except InvalidOperation:
+        return None
+    return amount if amount.is_finite() else None

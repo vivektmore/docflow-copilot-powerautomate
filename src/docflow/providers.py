@@ -289,7 +289,7 @@ def build_provider(settings: Settings) -> FoundryProvider:
     if settings.provider == "azure_foundry":
         return AzureFoundryProvider(
             endpoint=settings.azure_foundry_endpoint,
-            api_key=settings.azure_foundry_api_key,
+            api_key=settings.azure_foundry_api_key.get_secret_value(),
             deployment=settings.azure_foundry_deployment,
             api_version=settings.azure_foundry_api_version,
         )

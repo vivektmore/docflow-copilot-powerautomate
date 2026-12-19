@@ -45,7 +45,7 @@ def create_app(
 
     def _require_key(x_api_key: str | None) -> None:
         try:
-            verify_connector_api_key(x_api_key, cfg.connector_api_key)
+            verify_connector_api_key(x_api_key, cfg.connector_api_key.get_secret_value())
         except UnauthorizedError as exc:
             raise HTTPException(status_code=401, detail=str(exc)) from exc
 

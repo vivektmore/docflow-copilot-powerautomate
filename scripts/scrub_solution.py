@@ -1,4 +1,4 @@
-"""Verify that Power Platform artifacts contain no leaked tenant GUIDs or real email addresses."""
+"""Verify Power Platform artifacts contain no tenant GUIDs, environment URLs or real emails."""
 
 from __future__ import annotations
 
@@ -11,7 +11,19 @@ GUID_RE = re.compile(
     r"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b"
 )
 EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-ALLOWED_EMAIL_DOMAINS = {"example.com", "swanvik-group.example.com"}
+# Hosts that identify a real tenant, environment or deployed endpoint.
+ENVIRONMENT_URL_RE = re.compile(
+    r"\b[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\."
+    r"(?:crm\d*\.dynamics\.com|sharepoint\.com|api\.powerplatform\.com"
+    r"|logic\.azure\.com|azurewebsites\.net|azurecontainerapps\.io"
+    r"|azure-apim\.net|onmicrosoft\.com)\b",
+    re.IGNORECASE,
+)
+ENVIRONMENT_PATH_RE = re.compile(r"/environments/[A-Za-z0-9-]+", re.IGNORECASE)
+
+
+def _is_allowed_email_domain(domain: str) -> bool:
+    return domain == "example.com" or domain.endswith(".example.com")
 
 
 def scan_directory(directory: Path) -> list[str]:
@@ -28,8 +40,12 @@ def scan_directory(directory: Path) -> list[str]:
                 violations.append(f"{path}:{lineno}: potential tenant/environment GUID {match}")
             for email in EMAIL_RE.findall(line):
                 domain = email.split("@", maxsplit=1)[1].lower()
-                if domain not in ALLOWED_EMAIL_DOMAINS:
+                if not _is_allowed_email_domain(domain):
                     violations.append(f"{path}:{lineno}: non-example email {email}")
+            for host in ENVIRONMENT_URL_RE.findall(line):
+                violations.append(f"{path}:{lineno}: environment URL {host}")
+            for env_path in ENVIRONMENT_PATH_RE.findall(line):
+                violations.append(f"{path}:{lineno}: environment path {env_path}")
     return violations
 
 
