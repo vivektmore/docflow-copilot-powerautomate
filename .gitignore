@@ -14,3 +14,4 @@ infra/*.tfvars
 dist/
 build/
 media-src/
+infra/*.tfplan

@@ -7,15 +7,15 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from docflow.config import Settings
+from docflow.config import PROJECT_DIR, Settings
 from docflow.db import build_engine, build_session_factory
 from docflow.models import Base, ClassifyDocumentRequest
 from docflow.providers import FakeFoundryProvider, FoundryProvider, build_provider
 from docflow.service import DocFlowService
 from docflow.sharepoint import LocalSharePointClient
 
-DEFAULT_DATASET_PATH = Path(__file__).resolve().parents[2] / "evals" / "dataset.json"
-DEFAULT_RESULTS_PATH = Path(__file__).resolve().parents[2] / "evals" / "latest_results.json"
+DEFAULT_DATASET_PATH = PROJECT_DIR / "evals" / "dataset.json"
+DEFAULT_RESULTS_PATH = PROJECT_DIR / "evals" / "latest_results.json"
 
 
 def run_eval_suite(

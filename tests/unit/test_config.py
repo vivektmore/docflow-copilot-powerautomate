@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
-from docflow.config import Settings
+from docflow.config import Settings, find_project_dir
 
 
 def test_local_defaults_start_and_hide_secrets() -> None:
@@ -37,3 +39,9 @@ def test_graph_backend_requires_m365_credentials() -> None:
 def test_azure_provider_requires_endpoint_and_key() -> None:
     with pytest.raises(ValidationError, match="AZURE_FOUNDRY_API_KEY"):
         Settings(_env_file=None, provider="azure_foundry")  # type: ignore[call-arg]
+
+
+def test_project_files_are_found_from_the_working_directory_or_the_checkout(tmp_path: Path) -> None:
+    assert (find_project_dir(tmp_path) / "migrations").is_dir()
+    (tmp_path / "alembic.ini").touch()
+    assert find_project_dir(tmp_path) == tmp_path
