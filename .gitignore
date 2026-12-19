@@ -8,7 +8,6 @@ __pycache__/
 .env
 *.db
 infra/.terraform/
-infra/.terraform.lock.hcl
 infra/terraform.tfstate
 infra/terraform.tfstate.*
 infra/*.tfvars
