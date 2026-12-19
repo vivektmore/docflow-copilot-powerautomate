@@ -35,13 +35,13 @@ locals {
 }
 
 resource "azurerm_resource_group" "main" {
-  name     = "rg-m365-docflow-agent"
+  name     = "rg-docflow-copilot-powerautomate"
   location = var.location
   tags     = merge(local.common_tags, var.tags)
 }
 
 resource "azurerm_log_analytics_workspace" "main" {
-  name                = "log-m365-docflow-agent"
+  name                = "log-docflow-copilot-powerautomate"
   location            = azurerm_resource_group.main.location
   resource_group_name = azurerm_resource_group.main.name
   sku                 = "PerGB2018"
@@ -51,7 +51,7 @@ resource "azurerm_log_analytics_workspace" "main" {
 }
 
 resource "azurerm_container_app_environment" "main" {
-  name                       = "cae-m365-docflow-agent"
+  name                       = "cae-docflow-copilot-powerautomate"
   location                   = azurerm_resource_group.main.location
   resource_group_name        = azurerm_resource_group.main.name
   logs_destination           = "log-analytics"
@@ -80,7 +80,7 @@ resource "random_password" "connector_key" {
 }
 
 resource "azurerm_container_app" "app" {
-  name                         = "ca-m365-docflow-agent"
+  name                         = "ca-docflow-copilot-powerautomate"
   container_app_environment_id = azurerm_container_app_environment.main.id
   resource_group_name          = azurerm_resource_group.main.name
   revision_mode                = "Single"
@@ -225,7 +225,7 @@ resource "azurerm_container_app" "app" {
 }
 
 resource "azuread_application" "deploy" {
-  display_name = "sp-m365-docflow-agent-deploy"
+  display_name = "sp-docflow-copilot-powerautomate-deploy"
   owners       = [data.azuread_client_config.current.object_id]
 }
 

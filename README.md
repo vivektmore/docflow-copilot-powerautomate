@@ -55,8 +55,8 @@ Microsoft Copilot Studio, Power Automate, OpenAPI 2.0 Custom Connector, Python 3
 - `infra/` — Azure Container Apps Terraform with Postgres 16 sidecar
 
 ## ADRs & Design Docs
-- Design Spec: `docs/specs/2026-12-16-m365-docflow-agent-design.md`
-- Implementation Plan: `docs/plans/2026-12-16-m365-docflow-agent-plan.md`
+- Design Spec: `docs/specs/2026-12-16-docflow-copilot-powerautomate-design.md`
+- Implementation Plan: `docs/plans/2026-12-16-docflow-copilot-powerautomate-plan.md`
 - `docs/adr/0001-hybrid-copilot-studio-and-foundry-code.md`
 - `docs/adr/0002-local-sharepoint-simulator-behind-protocol.md`
 - `docs/adr/0003-deterministic-approval-and-routing-rules.md`
