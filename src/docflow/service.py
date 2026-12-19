@@ -6,7 +6,6 @@ import hashlib
 import hmac
 import json
 import logging
-import sys
 import time
 from typing import Any
 
@@ -22,6 +21,7 @@ from docflow.filing_rules import (
     build_missing_fields_card,
     evaluate_filing_policy,
 )
+from docflow.log_setup import configure_logging as configure_logging
 from docflow.models import (
     ApprovalRecord,
     ApproveDocumentRequest,
@@ -34,16 +34,6 @@ from docflow.models import (
 )
 from docflow.providers import FoundryProvider
 from docflow.sharepoint import SharePointClient
-
-
-def configure_logging(level: str = "INFO") -> None:
-    root = logging.getLogger()
-    root.handlers.clear()
-    handler = logging.StreamHandler(sys.stderr)
-    handler.setFormatter(logging.Formatter("%(message)s"))
-    root.addHandler(handler)
-    root.setLevel(getattr(logging, level.upper(), logging.INFO))
-
 
 logger = logging.getLogger("docflow")
 
