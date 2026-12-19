@@ -612,7 +612,7 @@ wheels = [
 ]
 
 [[package]]
-name = "m365-docflow-agent"
+name = "docflow-copilot-powerautomate"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

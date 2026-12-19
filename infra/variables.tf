@@ -14,7 +14,7 @@ variable "image_tag" {
 
 variable "github_repo" {
   type    = string
-  default = "vivektmore/m365-docflow-agent"
+  default = "vivektmore/docflow-copilot-powerautomate"
 }
 
 variable "provider_mode" {
@@ -41,7 +41,7 @@ variable "azure_foundry_api_key" {
 variable "tags" {
   type = map(string)
   default = {
-    project = "m365-docflow-agent"
+    project = "docflow-copilot-powerautomate"
     managed = "terraform"
   }
 }

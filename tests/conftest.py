@@ -1,4 +1,4 @@
-"""Shared fixtures for m365-docflow-agent tests."""
+"""Shared fixtures for docflow-copilot-powerautomate tests."""
 
 from __future__ import annotations
 

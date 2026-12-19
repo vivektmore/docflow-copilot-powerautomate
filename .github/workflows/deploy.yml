@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  IMAGE: ghcr.io/vivektmore/m365-docflow-agent
+  IMAGE: ghcr.io/vivektmore/docflow-copilot-powerautomate
 
 jobs:
   ci:

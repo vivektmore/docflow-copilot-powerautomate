@@ -15,7 +15,7 @@ services:
 
   migrate:
     build: .
-    image: m365-docflow-agent:local
+    image: docflow-copilot-powerautomate:local
     command: docflow bootstrap
     env_file: .env
     environment: &app-env
@@ -33,7 +33,7 @@ services:
         required: false
 
   app:
-    image: m365-docflow-agent:local
+    image: docflow-copilot-powerautomate:local
     env_file: .env
     environment:
       <<: *app-env

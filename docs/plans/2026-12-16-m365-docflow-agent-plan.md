@@ -1,4 +1,4 @@
-# Implementation Plan — Swanvik Document Flow Agent (`m365-docflow-agent`)
+# Implementation Plan — Swanvik Document Flow Agent (`docflow-copilot-powerautomate`)
 
 > Companion to `docs/specs/2026-12-16-m365-docflow-agent-design.md`.
 

@@ -1,4 +1,4 @@
-# m365-docflow-agent
+# docflow-copilot-powerautomate
 
 Swanvik Document Flow Agent: Microsoft 365 Copilot Studio, Power Automate, and Azure AI Foundry
 document classification, missing-field elicitation, approval gating, and SharePoint filing service.
