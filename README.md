@@ -70,6 +70,16 @@ Provision the Azure Container App (with Postgres 16 sidecar and `min_replicas = 
 - Import the scrubbed Power Platform artifacts into a Microsoft 365 Developer tenant and wire live Graph SharePoint filing.
 - Add Azure Document Intelligence OCR pre-processing for scanned PDFs.
 
+## Production & Engineering Standards
+- **Privacy-Safe Structured Logging:** A shared redaction filter ([`log_setup.py`](src/docflow/log_setup.py)) scrubs URL query strings, `Authorization` headers, API keys, emails, and phone numbers before log emission, verified by unit tests ([`test_logging.py`](tests/unit/test_logging.py)).
+- **Automated Tenant & Solution Scrubbing:** [`scripts/scrub_solution.py`](scripts/scrub_solution.py) runs in pre-commit and CI to block tenant GUIDs, environment URLs, and personal emails across all exported [`powerplatform/`](powerplatform/) artifacts.
+- **Deterministic Filing & Approval Guardrails:** Required SharePoint metadata checks, `>= $10,000` human approval thresholds, and idempotent `source_message_id` handling live in Python ([`filing_rules.py`](src/docflow/filing_rules.py)) so prompt injection inside documents cannot bypass compliance gates.
+- **Automated Quality Gates & Offline Evals:** Every pull request runs `ruff`, `mypy --strict`, `pytest` (`>= 80%` branch coverage gate), real PostgreSQL tests, a 20-document classification/routing benchmark ([`evals/dataset.json`](evals/dataset.json)), `gitleaks`, Docker build verification, and Terraform validation ([`ci.yml`](.github/workflows/ci.yml)).
+- **Least-Privilege Data & Zero-Secret Azure Delivery:** Database migrations ([`migrations/`](migrations/)) enforce a least-privilege application role, `compose.yaml` binds ports strictly to `127.0.0.1`, and [`deploy.yml`](.github/workflows/deploy.yml) gates releases on CI using SHA-pinned actions and passwordless Azure OIDC against [`infra/`](infra/) Terraform.
+
+## Adapting This for Your Team
+This codebase is built for rapid enterprise customization: import the scrubbed Copilot Studio topic, Adaptive Card, Custom Connector, and Power Automate flow into your Microsoft 365 tenant, switch `SHAREPOINT_BACKEND=graph` and `PROVIDER=azure_foundry` via environment variables, map your SharePoint libraries and approval thresholds in `filing_rules.py`, and deploy into your Azure subscription with `infra/`.
+
 ---
 *All company names, documents, SharePoint libraries, and contacts belong to fictional Swanvik Group and use synthetic data.*
 
