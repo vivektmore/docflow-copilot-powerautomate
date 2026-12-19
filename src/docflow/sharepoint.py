@@ -147,7 +147,7 @@ def build_sharepoint_client(settings: Settings) -> SharePointClient:
         return GraphSharePointClient(
             tenant_id=settings.m365_tenant_id,
             client_id=settings.m365_client_id,
-            client_secret=settings.m365_client_secret,
+            client_secret=settings.m365_client_secret.get_secret_value(),
             site_id=settings.sharepoint_site_id,
         )
     return LocalSharePointClient()
