@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 from fastapi.testclient import TestClient
+
+
+def _ref(outcome: dict[str, Any]) -> str:
+    return str(outcome["adaptive_card"]["actions"][0]["data"]["document_ref"])
 
 
 def test_health_ui_and_full_connector_lifecycle(api_client: TestClient) -> None:
@@ -40,15 +46,28 @@ def test_health_ui_and_full_connector_lifecycle(api_client: TestClient) -> None:
     c = api_client.post(
         f"/api/v1/documents/{doc_id}/complete",
         headers=headers,
-        json={"fields": {"cost_center": "CC-FIN-99"}},
+        json={"document_ref": _ref(res.json()), "fields": {"cost_center": "CC-FIN-99"}},
     )
     assert c.status_code == 200
     assert c.json()["status"] == "awaiting_approval"
 
+    # The earlier card, or one from before a database reset, must not approve this document.
+    for old_ref in (_ref(res.json()), "0" * 64):
+        stale = api_client.post(
+            f"/api/v1/documents/{doc_id}/approve",
+            headers=headers,
+            json={"document_ref": old_ref, "approved": True, "approver_email": "a@example.com"},
+        )
+        assert stale.status_code == 409
+
     a = api_client.post(
         f"/api/v1/documents/{doc_id}/approve",
         headers=headers,
-        json={"approved": True, "approver_email": "lead@swanvik-group.example.com"},
+        json={
+            "document_ref": _ref(c.json()),
+            "approved": True,
+            "approver_email": "lead@swanvik-group.example.com",
+        },
     )
     assert a.status_code == 200
     assert a.json()["status"] == "filed"

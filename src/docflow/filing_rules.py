@@ -127,6 +127,7 @@ def evaluate_filing_policy(
 
 def build_missing_fields_card(
     document_id: int,
+    document_ref: str,
     filename: str,
     doc_type: str,
     missing_fields: list[str],
@@ -165,7 +166,11 @@ def build_missing_fields_card(
             {
                 "type": "Action.Submit",
                 "title": "Submit Metadata & File",
-                "data": {"action": "complete_fields", "document_id": document_id},
+                "data": {
+                    "action": "complete_fields",
+                    "document_id": document_id,
+                    "document_ref": document_ref,
+                },
             }
         ],
     }
@@ -173,6 +178,7 @@ def build_missing_fields_card(
 
 def build_approval_card(
     document_id: int,
+    document_ref: str,
     filename: str,
     doc_type: str,
     target_library: str,
@@ -206,13 +212,23 @@ def build_approval_card(
                 "type": "Action.Submit",
                 "title": "Approve & File",
                 "style": "positive",
-                "data": {"action": "approve", "approved": True, "document_id": document_id},
+                "data": {
+                    "action": "approve",
+                    "approved": True,
+                    "document_id": document_id,
+                    "document_ref": document_ref,
+                },
             },
             {
                 "type": "Action.Submit",
                 "title": "Reject",
                 "style": "destructive",
-                "data": {"action": "approve", "approved": False, "document_id": document_id},
+                "data": {
+                    "action": "approve",
+                    "approved": False,
+                    "document_id": document_id,
+                    "document_ref": document_ref,
+                },
             },
         ],
     }

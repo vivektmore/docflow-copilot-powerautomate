@@ -83,7 +83,7 @@
       FactSet: b => `<table>${b.facts.map(f => `<tr><td>${esc(f.title)}</td><td>${esc(f.value)}</td></tr>`).join('')}</table>`,
       'Input.Text': b => `<label>${esc(b.label)}<input name="${esc(b.id)}" placeholder="${esc(b.placeholder)}" /></label>`,
     };
-    const card = (c, id) => `<form class="ac" data-id="${Number(id)}">${c.body.map(b => PARTS[b.type]?.(b) ?? '').join('')}${c.actions.map(a =>
+    const card = (c, id) => `<form class="ac" data-id="${Number(id)}" data-ref="${esc(c.actions[0].data.document_ref)}">${c.body.map(b => PARTS[b.type]?.(b) ?? '').join('')}${c.actions.map(a =>
       `<button class="${a.style === 'destructive' ? 'no' : ''}" value="${esc(a.data.action === 'approve' ? (a.data.approved ? 'approve' : 'reject') : 'complete')}">${esc(a.title)}</button>`).join('')}</form>`;
 
     async function refresh() {
@@ -107,13 +107,13 @@
     });
     $('docs').onsubmit = e => {
       e.preventDefault();
-      const form = e.target, url = `/api/v1/documents/${form.dataset.id}/`, what = e.submitter.value;
+      const form = e.target, url = `/api/v1/documents/${form.dataset.id}/`, what = e.submitter.value, document_ref = form.dataset.ref;
       attempt(async () => {
         if (what === 'complete') {
           const fields = Object.fromEntries([...new FormData(form)].filter(([, v]) => v.trim()));
           if (!Object.keys(fields).length) throw new Error('Fill in the missing detail first.');
-          await call(url + 'complete', { fields });
-        } else await call(url + 'approve', { approved: what === 'approve', approver_email: 'finance.lead@swanvik-group.example.com' });
+          await call(url + 'complete', { document_ref, fields });
+        } else await call(url + 'approve', { document_ref, approved: what === 'approve', approver_email: 'finance.lead@swanvik-group.example.com' });
         await refresh();
       });
     };

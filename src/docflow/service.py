@@ -43,15 +43,39 @@ def verify_connector_api_key(provided: str | None, expected: str) -> None:
         raise UnauthorizedError("Invalid or missing X-API-Key header.")
 
 
+def document_ref(doc: DocumentRecord) -> str:
+    """Identifies the document and the details a card was shown with.
+
+    Document numbers start again when the database is recreated, so the number alone could match
+    a different document.
+    """
+    shown = [doc.content_hash, doc.filename, doc.status, doc.target_library, doc.metadata_json]
+    return hashlib.sha256(json.dumps(shown).encode("utf-8")).hexdigest()
+
+
+def _require_current_card(doc: DocumentRecord, ref: str) -> None:
+    if not hmac.compare_digest(document_ref(doc).encode(), ref.encode()):
+        raise DocumentStateError("This card is out of date. Nothing was changed.")
+
+
 def open_card(doc: DocumentRecord) -> dict[str, Any] | None:
     """The Adaptive Card a document is waiting on, if any."""
     if doc.status == "needs_info":
         return build_missing_fields_card(
-            doc.id, doc.filename, doc.doc_type, json.loads(doc.missing_fields_json)
+            doc.id,
+            document_ref(doc),
+            doc.filename,
+            doc.doc_type,
+            json.loads(doc.missing_fields_json),
         )
     if doc.status == "awaiting_approval":
         return build_approval_card(
-            doc.id, doc.filename, doc.doc_type, doc.target_library, json.loads(doc.metadata_json)
+            doc.id,
+            document_ref(doc),
+            doc.filename,
+            doc.doc_type,
+            doc.target_library,
+            json.loads(doc.metadata_json),
         )
     return None
 
@@ -169,13 +193,14 @@ class DocFlowService:
     ) -> FilingOutcome:
         t0 = time.perf_counter()
         with session_scope(self._sessions) as session:
-            doc = session.get(DocumentRecord, document_id)
+            doc = session.get(DocumentRecord, document_id, with_for_update=True)
             if doc is None:
                 raise KeyError(f"Document {document_id} not found")
             if doc.status != "needs_info":
                 raise DocumentStateError(
                     f"Document {document_id} is in status '{doc.status}', not 'needs_info'."
                 )
+            _require_current_card(doc, req.document_ref)
 
             merged: dict[str, Any] = json.loads(doc.metadata_json)
             merged.update(req.fields)
@@ -206,13 +231,14 @@ class DocFlowService:
     def approve_document(self, document_id: int, req: ApproveDocumentRequest) -> FilingOutcome:
         t0 = time.perf_counter()
         with session_scope(self._sessions) as session:
-            doc = session.get(DocumentRecord, document_id)
+            doc = session.get(DocumentRecord, document_id, with_for_update=True)
             if doc is None:
                 raise KeyError(f"Document {document_id} not found")
             if doc.status != "awaiting_approval":
                 raise DocumentStateError(
                     f"Document {document_id} is in status '{doc.status}', not 'awaiting_approval'."
                 )
+            _require_current_card(doc, req.document_ref)
 
             session.add(
                 ApprovalRecord(

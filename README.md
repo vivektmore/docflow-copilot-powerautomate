@@ -37,6 +37,8 @@ Open <http://127.0.0.1:8000> for the workbench. It runs on offline rules, with n
 |---|---|
 | Missing required SharePoint metadata | Returns `needs_info` with a Teams Adaptive Card that asks for the missing fields |
 | Amount at or above the limit for its type | Waits in `awaiting_approval`, even if the document says to skip approval |
+| Card from before a database reset, or from before its details changed | Refused, because the button carries a reference to exactly what the card showed |
+| Two people decide at once | A row lock lets the first decision through; the second is refused |
 | Amount that can't be read | Asked for again; it never skips the approval check |
 | Unclassifiable or corrupted scan | Routes to `manual_review` without filing into SharePoint |
 | Same message or same text sent twice | Returns the existing document instead of filing it again; each attachment of an email has its own ID |
