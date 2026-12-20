@@ -1,6 +1,6 @@
 [project]
 name = "docflow-copilot-powerautomate"
-version = "0.1.0"
+version = "1.0.0"
 description = "Swanvik Document Flow Agent: Copilot Studio, Power Automate, and Azure AI Foundry document classification, missing-field elicitation, approval gating, and SharePoint filing."
 readme = "README.md"
 authors = [{ name = "vivektmore" }]
