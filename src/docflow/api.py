@@ -44,7 +44,7 @@ def create_app(
     active_sp = sharepoint or build_sharepoint_client(cfg)
     service = DocFlowService(sessions, active_provider, active_sp, cfg)
 
-    app = FastAPI(title="Swanvik Document Flow Agent", version="1.0.0")
+    app = FastAPI(title="Swanvik Document Flow Agent", version="1.0.1")
     app.state.engine = engine
     app.state.service = service
 
