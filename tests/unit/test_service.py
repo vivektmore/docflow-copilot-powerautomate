@@ -11,10 +11,16 @@ from docflow.models import (
     ApproveDocumentRequest,
     ClassifyDocumentRequest,
     CompleteFieldsRequest,
+    FilingOutcome,
 )
 from docflow.providers import ExtractionResult
 from docflow.service import DocFlowService
 from docflow.sharepoint import LocalSharePointClient
+
+
+def _ref(outcome: FilingOutcome) -> str:
+    assert outcome.adaptive_card is not None
+    return str(outcome.adaptive_card["actions"][0]["data"]["document_ref"])
 
 
 def test_missing_fields_then_high_value_approval_then_filed(service: DocFlowService) -> None:
@@ -47,7 +53,8 @@ def test_missing_fields_then_high_value_approval_then_filed(service: DocFlowServ
 
     # Supplying missing cost_center triggers approval gate because amount >= $10k
     completed = service.complete_missing_fields(
-        first.document_id, CompleteFieldsRequest(fields={"cost_center": "CC-CAP-10"})
+        first.document_id,
+        CompleteFieldsRequest(document_ref=_ref(first), fields={"cost_center": "CC-CAP-10"}),
     )
     assert completed.status == "awaiting_approval"
     assert completed.requires_approval is True
@@ -56,7 +63,10 @@ def test_missing_fields_then_high_value_approval_then_filed(service: DocFlowServ
     approved = service.approve_document(
         first.document_id,
         ApproveDocumentRequest(
-            approved=True, approver_email="cfo@swanvik-group.example.com", comment="Looks good"
+            document_ref=_ref(completed),
+            approved=True,
+            approver_email="cfo@swanvik-group.example.com",
+            comment="Looks good",
         ),
     )
     assert approved.status == "filed"
@@ -66,7 +76,11 @@ def test_missing_fields_then_high_value_approval_then_filed(service: DocFlowServ
     with pytest.raises(DocumentStateError):
         service.approve_document(
             first.document_id,
-            ApproveDocumentRequest(approved=False, approver_email="cfo@swanvik-group.example.com"),
+            ApproveDocumentRequest(
+                document_ref=_ref(completed),
+                approved=False,
+                approver_email="cfo@swanvik-group.example.com",
+            ),
         )
 
 

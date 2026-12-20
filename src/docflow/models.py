@@ -110,11 +110,13 @@ class ClassifyDocumentRequest(BaseModel):
 
 
 class CompleteFieldsRequest(BaseModel):
+    document_ref: str = Field(..., max_length=64)
     fields: dict[str, Any] = Field(..., min_length=1)
     submitted_by: str = Field(default="teams-user@swanvik-group.example.com", max_length=160)
 
 
 class ApproveDocumentRequest(BaseModel):
+    document_ref: str = Field(..., max_length=64)
     approved: bool
     approver_email: str = Field(..., min_length=3, max_length=160)
     comment: str = Field(default="", max_length=500)

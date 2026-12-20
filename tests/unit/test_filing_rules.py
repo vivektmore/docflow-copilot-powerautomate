@@ -26,7 +26,7 @@ def test_missing_fields_and_approval_thresholds() -> None:
     )
     assert d_missing.status == "needs_info"
     assert "cost_center" in d_missing.missing_fields
-    card = build_missing_fields_card(1, "inv.pdf", "invoice", d_missing.missing_fields)
+    card = build_missing_fields_card(1, "ref", "inv.pdf", "invoice", d_missing.missing_fields)
     assert card["type"] == "AdaptiveCard"
 
     d_approve = evaluate_filing_policy(
@@ -43,7 +43,7 @@ def test_missing_fields_and_approval_thresholds() -> None:
     assert d_approve.status == "awaiting_approval"
     assert d_approve.requires_approval is True
     acard = build_approval_card(
-        2, "inv.pdf", "invoice", d_approve.target_library, {"vendor_name": "Acme"}
+        2, "ref", "inv.pdf", "invoice", d_approve.target_library, {"vendor_name": "Acme"}
     )
     assert len(acard["actions"]) == 2
 

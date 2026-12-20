@@ -59,8 +59,9 @@
             "required": true,
             "schema": {
               "type": "object",
-              "required": ["fields"],
+              "required": ["document_ref", "fields"],
               "properties": {
+                "document_ref": { "type": "string", "description": "From the card's submit data" },
                 "fields": { "type": "object" },
                 "submitted_by": { "type": "string" }
               }
@@ -84,8 +85,9 @@
             "required": true,
             "schema": {
               "type": "object",
-              "required": ["approved", "approver_email"],
+              "required": ["document_ref", "approved", "approver_email"],
               "properties": {
+                "document_ref": { "type": "string", "description": "From the card's submit data" },
                 "approved": { "type": "boolean" },
                 "approver_email": { "type": "string" },
                 "comment": { "type": "string" }
