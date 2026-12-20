@@ -43,6 +43,19 @@ def verify_connector_api_key(provided: str | None, expected: str) -> None:
         raise UnauthorizedError("Invalid or missing X-API-Key header.")
 
 
+def open_card(doc: DocumentRecord) -> dict[str, Any] | None:
+    """The Adaptive Card a document is waiting on, if any."""
+    if doc.status == "needs_info":
+        return build_missing_fields_card(
+            doc.id, doc.filename, doc.doc_type, json.loads(doc.missing_fields_json)
+        )
+    if doc.status == "awaiting_approval":
+        return build_approval_card(
+            doc.id, doc.filename, doc.doc_type, doc.target_library, json.loads(doc.metadata_json)
+        )
+    return None
+
+
 class DocFlowService:
     """Coordinates classification, validation, missing-field completion, approvals, and filing."""
 
@@ -252,13 +265,6 @@ class DocFlowService:
     ) -> FilingOutcome:
         metadata: dict[str, Any] = json.loads(doc.metadata_json)
         missing: list[str] = json.loads(doc.missing_fields_json)
-        card: dict[str, Any] | None = None
-        if doc.status == "needs_info":
-            card = build_missing_fields_card(doc.id, doc.filename, doc.doc_type, missing)
-        elif doc.status == "awaiting_approval":
-            card = build_approval_card(
-                doc.id, doc.filename, doc.doc_type, doc.target_library, metadata
-            )
         return FilingOutcome(
             document_id=doc.id,
             status=doc.status,
@@ -270,7 +276,7 @@ class DocFlowService:
             missing_fields=missing,
             requires_approval=(doc.status == "awaiting_approval"),
             sharepoint_path=doc.sharepoint_path,
-            adaptive_card=card,
+            adaptive_card=open_card(doc),
             latency_ms=latency_ms,
             estimated_cost_usd=cost_usd,
         )

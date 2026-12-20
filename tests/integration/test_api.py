@@ -34,6 +34,8 @@ def test_health_ui_and_full_connector_lifecycle(api_client: TestClient) -> None:
     assert res.status_code == 200
     doc_id = res.json()["document_id"]
     assert res.json()["status"] == "needs_info"
+    listed = api_client.get("/api/v1/documents", headers=headers).json()["documents"][0]
+    assert listed["adaptive_card"] == res.json()["adaptive_card"]
 
     c = api_client.post(
         f"/api/v1/documents/{doc_id}/complete",
@@ -53,6 +55,7 @@ def test_health_ui_and_full_connector_lifecycle(api_client: TestClient) -> None:
 
     docs = api_client.get("/api/v1/documents", headers=headers)
     assert len(docs.json()["documents"]) == 1
+    assert docs.json()["documents"][0]["adaptive_card"] is None
 
     sp = api_client.get("/api/v1/sharepoint/libraries", headers=headers)
     assert len(sp.json()["files"]) == 1

@@ -21,7 +21,12 @@ from docflow.models import (
     SharePointFile,
 )
 from docflow.providers import FoundryProvider, build_provider
-from docflow.service import DocFlowService, configure_logging, verify_connector_api_key
+from docflow.service import (
+    DocFlowService,
+    configure_logging,
+    open_card,
+    verify_connector_api_key,
+)
 from docflow.sharepoint import SharePointClient, build_sharepoint_client
 
 
@@ -39,7 +44,7 @@ def create_app(
     active_sp = sharepoint or build_sharepoint_client(cfg)
     service = DocFlowService(sessions, active_provider, active_sp, cfg)
 
-    app = FastAPI(title="Swanvik Document Flow Agent", version="0.1.0")
+    app = FastAPI(title="Swanvik Document Flow Agent", version="1.0.0")
     app.state.engine = engine
     app.state.service = service
 
@@ -116,6 +121,7 @@ def create_app(
                         "sharepoint_path": d.sharepoint_path,
                         "metadata": json.loads(d.metadata_json),
                         "missing_fields": json.loads(d.missing_fields_json),
+                        "adaptive_card": open_card(d),
                     }
                     for d in docs
                 ]

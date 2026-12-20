@@ -37,7 +37,7 @@
                   "sender_email": "@triggerOutputs()?['body/from']",
                   "subject": "@triggerOutputs()?['body/subject']",
                   "source_channel": "outlook",
-                  "source_message_id": "@triggerOutputs()?['body/internetMessageId']"
+                  "source_message_id": "@concat(triggerOutputs()?['body/internetMessageId'], '/', items('For_each_attachment')?['id'])"
                 }
               }
             }

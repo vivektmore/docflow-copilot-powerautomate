@@ -36,18 +36,18 @@ beginDialog:
     - kind: ConditionGroup
       id: route_outcome
       conditions:
-        - condition: "=Topic.FilingStatus = "filed""
+        - condition: '=Topic.FilingStatus = "filed"'
           actions:
             - kind: SendActivity
               activity: "Filed document #{Topic.DocumentId} into SharePoint library **{Topic.TargetLibrary}**."
-        - condition: "=Topic.FilingStatus = "needs_info""
+        - condition: '=Topic.FilingStatus = "needs_info"'
           actions:
             - kind: SendActivity
               activity:
                 attachments:
                   - contentType: application/vnd.microsoft.card.adaptive
                     content: "=Topic.AdaptiveCard"
-        - condition: "=Topic.FilingStatus = "awaiting_approval""
+        - condition: '=Topic.FilingStatus = "awaiting_approval"'
           actions:
             - kind: SendActivity
               activity: "Document #{Topic.DocumentId} exceeds the auto-filing threshold and has been routed for manager approval."
