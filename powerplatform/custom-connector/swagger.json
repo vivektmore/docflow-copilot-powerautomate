@@ -3,7 +3,7 @@
   "info": {
     "title": "Swanvik Document Flow Connector",
     "description": "Custom Connector for Copilot Studio and Power Automate to classify, validate, approve, and file documents into SharePoint.",
-    "version": "1.0.0"
+    "version": "1.0.1"
   },
   "host": "REPLACE_WITH_CONTAINER_APP_FQDN",
   "basePath": "/",
