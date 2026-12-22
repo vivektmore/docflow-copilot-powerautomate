@@ -10,6 +10,8 @@ Recorded on a laptop with the built-in Teams and SharePoint simulator and the of
 
 ▶ **[Watch the 2-minute walkthrough](https://youtu.be/NynZ4lCSbzs)**: a filed invoice, a missing detail and an approval, then how it works, the test results and how to run it.
 
+**Jump to:** [Architecture](#architecture) · [Quick start](#quick-start) · [Production readiness](#production-readiness) · [Deploy](#deploy-to-azure-optional) · [Hire me](https://www.upwork.com/freelancers/~01415381fb8bfbf8bb)
+
 ## What It Does
 - **Scrubbed Power Platform Artifacts:** Includes OpenAPI 2.0 custom connector (`swagger.json`), Copilot Studio Teams topic YAML, Adaptive Card template, and Outlook intake Power Automate flow, guarded by `scripts/scrub_solution.py --check` in pre-commit and CI.
 - **Deterministic Filing & Approval Rules:** Enforces required SharePoint columns per document class (`Finance/Invoices`, `Legal/Contracts`, `Operations/PurchaseOrders`, `HR/Onboarding`) and requires human approval from $10,000 for invoices, $15,000 for purchase orders and $25,000 for contracts, whatever the document says.
