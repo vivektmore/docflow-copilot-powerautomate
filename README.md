@@ -24,7 +24,14 @@ Recorded on a laptop with the built-in Teams and SharePoint simulator and the of
 | **Observability** | A JSON log line for every step with latency and cost, without document content; an audit row beside it | [`service.py`](src/docflow/service.py), [`log_setup.py`](src/docflow/log_setup.py) |
 | **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres | [ADR 0005](docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md) |
 | **Maintainability** | Strict types, 85% branch coverage, 20 labelled documents scored on every pull request, and a record of each major decision | [Numbers](#numbers-measured-2026-12-20-offline-suite), [Decisions](#adrs--design-docs) |
-| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
+| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [Kill switch](docs/operations.md#pause-automation-kill-switch), [`deploy.yml`](.github/workflows/deploy.yml) |
+
+Also in place:
+
+- **Log redaction:** query strings, auth headers, API keys, emails and phone numbers are removed before a log line is written ([`test_logging.py`](tests/unit/test_logging.py)).
+- **Tenant scrub on every commit:** the scrub script runs in pre-commit and CI over everything in [`powerplatform/`](powerplatform/).
+- **CI on every pull request:** ruff, `mypy --strict`, pytest with an 80% branch coverage floor, real Postgres tests, the 20-document benchmark ([`evals/dataset.json`](evals/dataset.json)), gitleaks, pip-audit, a banned-word check, a Trivy image scan and Terraform checks ([`ci.yml`](.github/workflows/ci.yml)).
+- **Least-privilege data and keyless Azure delivery:** the app's database role has only the rights it needs ([`migrations/`](migrations/)), local ports bind to `127.0.0.1`, and deploys use pinned actions and Azure OIDC with no stored keys ([`infra/`](infra/), [`deploy.yml`](.github/workflows/deploy.yml)).
 
 ## Architecture
 ```mermaid
@@ -93,14 +100,6 @@ Provision the Azure Container App (with Postgres 16 sidecar and `min_replicas = 
 - Import the Power Platform files into a Microsoft 365 tenant, send the card answers in Teams back to the `complete` and `approve` operations of the connector (the flow only posts the cards today), and file through Microsoft Graph.
 - Add Azure Document Intelligence OCR pre-processing for scanned PDFs.
 - **Data retention:** document text, extracted fields and approver emails stay in Postgres until deleted. Before real use, agree a retention period with the client (for example 90 days after filing, in line with GDPR or India's DPDP Act) and add a scheduled purge.
-
-## Production & Engineering Standards
-- **Privacy-Safe Structured Logging:** Every classification, completed form and approval writes one JSON log line with the document ID, status, latency and cost, and no document content. A shared redaction filter ([`log_setup.py`](src/docflow/log_setup.py)) scrubs URL query strings, `Authorization` headers, API keys, emails, and phone numbers before log emission, verified by unit tests ([`test_logging.py`](tests/unit/test_logging.py)).
-- **Automated Tenant & Solution Scrubbing:** [`scripts/scrub_solution.py`](scripts/scrub_solution.py) runs in pre-commit and CI to block tenant GUIDs, environment URLs, and personal emails across all exported [`powerplatform/`](powerplatform/) artifacts.
-- **Deterministic Filing & Approval Guardrails:** Required SharePoint metadata checks, per-type human approval limits, and idempotent `source_message_id` handling live in Python ([`filing_rules.py`](src/docflow/filing_rules.py)) so prompt injection inside documents cannot bypass compliance gates.
-- **Automated Quality Gates & Offline Evals:** Every pull request runs `ruff`, `mypy --strict`, `pytest` (`>= 80%` branch coverage gate), real PostgreSQL tests, a 20-document classification/routing benchmark ([`evals/dataset.json`](evals/dataset.json)), `gitleaks`, `pip-audit`, a banned-word check, Docker build + Trivy image scan, and Terraform validation ([`ci.yml`](.github/workflows/ci.yml)).
-- **Least-Privilege Data & Zero-Secret Azure Delivery:** Database migrations ([`migrations/`](migrations/)) enforce a least-privilege application role, `compose.yaml` binds ports strictly to `127.0.0.1`, and [`deploy.yml`](.github/workflows/deploy.yml) gates releases on CI using SHA-pinned actions and passwordless Azure OIDC against [`infra/`](infra/) Terraform.
-- **Kill Switch & Rate Limit:** `AUTOMATION_PAUSED=true` stops automatic filing within a minute without a redeploy, and every `/api/*` call is rate-limited per client ([`api.py`](src/docflow/api.py), [operations guide](docs/operations.md#pause-automation-kill-switch)).
 
 ## Adapting This for Your Team
 This codebase is built for rapid enterprise customization: import the scrubbed Copilot Studio topic, Adaptive Card, Custom Connector, and Power Automate flow into your Microsoft 365 tenant, switch `SHAREPOINT_BACKEND=graph` and `PROVIDER=azure_foundry` via environment variables, map your SharePoint libraries and approval thresholds in `filing_rules.py`, and deploy into your Azure subscription with `infra/`.
