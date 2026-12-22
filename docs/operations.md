@@ -73,6 +73,22 @@ reach it.
 | Power Automate gets 401 | The connector has an old API key | Update the connection with the current key |
 | "This card is out of date" | The document changed, or the database was reset | Use the newest card |
 
+## Pause automation (kill switch)
+
+Set `AUTOMATION_PAUSED=true` to stop automated actions within about a minute, without building or deploying a new image.
+
+- **What stops:** new documents are not classified or filed; the connector gets HTTP 503 and the document stays with the sender.
+- **What keeps working:** listing documents and SharePoint files, completing fields and human approvals of documents already waiting.
+
+In Azure, change the setting on the running app (this starts a new revision of the same image):
+
+```bash
+az containerapp update --name <app-name> --resource-group <resource-group> \
+  --set-env-vars AUTOMATION_PAUSED=true
+```
+
+Also set `automation_paused = true` in your `terraform.tfvars`, so the next `terraform apply` keeps it paused. Set both back to `false` to resume. `GET /health` reports `"automation": "paused"` while the switch is on.
+
 ## Rolling back
 
 Every release has an image tagged with its commit. Point the app at the last good one:

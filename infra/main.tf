@@ -176,6 +176,14 @@ resource "azurerm_container_app" "app" {
         value = "production"
       }
       env {
+        name  = "AUTOMATION_PAUSED"
+        value = tostring(var.automation_paused)
+      }
+      env {
+        name  = "TRUSTED_PROXY_HOPS"
+        value = "1"
+      }
+      env {
         name  = "PROVIDER"
         value = var.provider_mode
       }

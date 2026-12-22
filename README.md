@@ -92,6 +92,7 @@ Provision the Azure Container App (with Postgres 16 sidecar and `min_replicas = 
 ## Possible Next Steps
 - Import the Power Platform files into a Microsoft 365 tenant, send the card answers in Teams back to the `complete` and `approve` operations of the connector (the flow only posts the cards today), and file through Microsoft Graph.
 - Add Azure Document Intelligence OCR pre-processing for scanned PDFs.
+- **Data retention:** document text, extracted fields and approver emails stay in Postgres until deleted. Before real use, agree a retention period with the client (for example 90 days after filing, in line with GDPR or India's DPDP Act) and add a scheduled purge.
 
 ## Production & Engineering Standards
 - **Privacy-Safe Structured Logging:** Every classification, completed form and approval writes one JSON log line with the document ID, status, latency and cost, and no document content. A shared redaction filter ([`log_setup.py`](src/docflow/log_setup.py)) scrubs URL query strings, `Authorization` headers, API keys, emails, and phone numbers before log emission, verified by unit tests ([`test_logging.py`](tests/unit/test_logging.py)).
@@ -99,6 +100,7 @@ Provision the Azure Container App (with Postgres 16 sidecar and `min_replicas = 
 - **Deterministic Filing & Approval Guardrails:** Required SharePoint metadata checks, per-type human approval limits, and idempotent `source_message_id` handling live in Python ([`filing_rules.py`](src/docflow/filing_rules.py)) so prompt injection inside documents cannot bypass compliance gates.
 - **Automated Quality Gates & Offline Evals:** Every pull request runs `ruff`, `mypy --strict`, `pytest` (`>= 80%` branch coverage gate), real PostgreSQL tests, a 20-document classification/routing benchmark ([`evals/dataset.json`](evals/dataset.json)), `gitleaks`, `pip-audit`, a banned-word check, Docker build + Trivy image scan, and Terraform validation ([`ci.yml`](.github/workflows/ci.yml)).
 - **Least-Privilege Data & Zero-Secret Azure Delivery:** Database migrations ([`migrations/`](migrations/)) enforce a least-privilege application role, `compose.yaml` binds ports strictly to `127.0.0.1`, and [`deploy.yml`](.github/workflows/deploy.yml) gates releases on CI using SHA-pinned actions and passwordless Azure OIDC against [`infra/`](infra/) Terraform.
+- **Kill Switch & Rate Limit:** `AUTOMATION_PAUSED=true` stops automatic filing within a minute without a redeploy, and every `/api/*` call is rate-limited per client ([`api.py`](src/docflow/api.py), [operations guide](docs/operations.md#pause-automation-kill-switch)).
 
 ## Adapting This for Your Team
 This codebase is built for rapid enterprise customization: import the scrubbed Copilot Studio topic, Adaptive Card, Custom Connector, and Power Automate flow into your Microsoft 365 tenant, switch `SHAREPOINT_BACKEND=graph` and `PROVIDER=azure_foundry` via environment variables, map your SharePoint libraries and approval thresholds in `filing_rules.py`, and deploy into your Azure subscription with `infra/`.
