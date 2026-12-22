@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     m365_client_secret: SecretStr = SecretStr("")
     sharepoint_site_id: str = ""
 
+    # Kill switch: true stops new automatic classification and filing without a redeploy.
+    automation_paused: bool = False
+    rate_limit_per_minute: int = Field(default=60, ge=1, le=10000)
+    # Reverse proxies in front of the app that append to X-Forwarded-For (Azure Container Apps
+    # ingress = 1). 0 ignores the header, so a client cannot spoof its rate-limit key.
+    trusted_proxy_hops: int = Field(default=0, ge=0, le=5)
+
     host: str = "127.0.0.1"
     port: int = Field(default=8000, ge=1, le=65535)
     log_level: str = "INFO"
