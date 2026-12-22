@@ -19,12 +19,12 @@ Recorded on a laptop with the built-in Teams and SharePoint simulator and the of
 
 | Quality | What's in place | Where to look |
 |---|---|---|
-| **Security** | Approval limits and required fields are code, so text in a document can't skip them; exported Power Platform files are scrubbed of tenant details; CI scans for secrets and known vulnerabilities | [`filing_rules.py`](src/docflow/filing_rules.py), [`scrub_solution.py`](scripts/scrub_solution.py), [`ci.yml`](.github/workflows/ci.yml) |
-| **Resilience** | If the model fails, the document goes to a person; repeated messages file once; an out-of-date card changes nothing | [Failure modes](#failure-modes), [`test_service.py`](tests/unit/test_service.py) |
+| **Security** | Approval limits and required fields are code, so text in a document can't skip them; exported Power Platform files are scrubbed of tenant details; CI scans for secrets, known vulnerabilities and code issues (CodeQL) and lists every dependency (SBOM); a [security policy](SECURITY.md) explains how to report a problem | [`filing_rules.py`](src/docflow/filing_rules.py), [`scrub_solution.py`](scripts/scrub_solution.py), [`ci.yml`](.github/workflows/ci.yml) |
+| **Resilience** | If the model fails, the document goes to a person; repeated messages file once; an out-of-date card changes nothing; each client is rate-limited | [Failure modes](#failure-modes), [`test_service.py`](tests/unit/test_service.py) |
 | **Observability** | A JSON log line for every step with latency and cost, without document content; an audit row beside it | [`service.py`](src/docflow/service.py), [`log_setup.py`](src/docflow/log_setup.py) |
 | **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres | [ADR 0005](docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md) |
 | **Maintainability** | Strict types, 85% branch coverage, 20 labelled documents scored on every pull request, and a record of each major decision | [Numbers](#numbers-measured-2026-12-20-offline-suite), [Decisions](#adrs--design-docs) |
-| **Operational ownership** | A guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
+| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
 
 ## Architecture
 ```mermaid
