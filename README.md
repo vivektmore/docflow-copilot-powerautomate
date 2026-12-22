@@ -4,9 +4,11 @@
 
 Hybrid Microsoft Copilot Studio, Power Automate, and Azure AI Foundry document-filing agent for **Swanvik Group**: classifies incoming Outlook/Teams documents, extracts SharePoint metadata, prompts for missing fields via Adaptive Cards, enforces approval gates on high-value filings, and files approved records into SharePoint libraries.
 
-![An invoice is missing its cost center, gets it, is approved and filed; then an invoice that asks to skip approval is rejected](docs/media/ask-approve-file.gif)
+[![An invoice is missing its cost center, gets it, is approved and filed; then an invoice that asks to skip approval is rejected](docs/media/ask-approve-file.gif)](https://youtu.be/NynZ4lCSbzs)
 
 Recorded on a laptop with the built-in Teams and SharePoint simulator and the offline rules. The Copilot Studio topic, the Power Automate flow and the SharePoint connection haven't been run in a live Microsoft 365 tenant yet.
+
+▶ **[Watch the 2-minute walkthrough](https://youtu.be/NynZ4lCSbzs)**: a filed invoice, a missing detail and an approval, then how it works, the test results and how to run it.
 
 ## What It Does
 - **Scrubbed Power Platform Artifacts:** Includes OpenAPI 2.0 custom connector (`swagger.json`), Copilot Studio Teams topic YAML, Adaptive Card template, and Outlook intake Power Automate flow, guarded by `scripts/scrub_solution.py --check` in pre-commit and CI.
