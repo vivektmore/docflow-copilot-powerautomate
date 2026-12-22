@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import io
+import json
 import logging
 from collections.abc import Iterator
 
 import pytest
 
 from docflow.log_setup import (
+    JsonFormatter,
     RedactingFilter,
-    RedactingFormatter,
     configure_logging,
     redact_fields,
     redact_text,
@@ -119,7 +120,7 @@ def test_configure_logging_redacts_uvicorn_access_and_exceptions() -> None:
 
     root_handler = logging.getLogger().handlers[0]
     assert isinstance(root_handler, logging.StreamHandler)
-    assert isinstance(root_handler.formatter, RedactingFormatter)
+    assert isinstance(root_handler.formatter, JsonFormatter)
     stream = io.StringIO()
     root_handler.setStream(stream)
 
@@ -144,9 +145,11 @@ def test_configure_logging_redacts_uvicorn_access_and_exceptions() -> None:
         app_logger.exception("document classification failed")
 
     output = stream.getvalue()
-    lines = output.splitlines()
-    assert lines[0] == '127.0.0.1:8000 - "POST /api/v1/documents/classify HTTP/1.1" 200'
-    assert query_val not in lines[0]
+    access, failure = (json.loads(line) for line in output.splitlines())
+    assert access["message"] == '127.0.0.1:8000 - "POST /api/v1/documents/classify HTTP/1.1" 200'
+    assert failure["level"] == "ERROR"
+    assert "RuntimeError" in failure["exception"]
+    assert query_val not in output
     assert "approver@example.com" not in output
     assert err_cred not in output
     assert "[REDACTED_EMAIL]" in output

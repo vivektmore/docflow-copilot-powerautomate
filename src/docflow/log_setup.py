@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import sys
 from collections.abc import Mapping
+from datetime import UTC, datetime
 
 _REDACTED = "[REDACTED]"
 _SENSITIVE_FIELD_KEYS = {
@@ -92,20 +94,31 @@ class RedactingFilter(logging.Filter):
         return True
 
 
-class RedactingFormatter(logging.Formatter):
-    """Formatter that also redacts formatted exception tracebacks."""
+class JsonFormatter(logging.Formatter):
+    """One JSON object per record, with messages, fields and tracebacks redacted."""
 
     def format(self, record: logging.LogRecord) -> str:
-        return redact_text(super().format(record))
+        entry: dict[str, object] = {
+            "ts": datetime.fromtimestamp(record.created, UTC).isoformat(),
+            "level": record.levelname,
+            "logger": record.name,
+            "message": redact_text(record.getMessage()),
+        }
+        fields = record.__dict__.get("fields")
+        if isinstance(fields, Mapping):
+            entry.update(redact_fields(fields))
+        if record.exc_info:
+            entry["exception"] = redact_text(self.formatException(record.exc_info))
+        return json.dumps(entry, default=str)
 
 
 def configure_logging(level: str = "INFO") -> None:
-    """Configure structured logging on stderr with PII and secret redaction."""
+    """Configure JSON logging on stderr with PII and secret redaction."""
     root = logging.getLogger()
     root.handlers.clear()
     handler = logging.StreamHandler(sys.stderr)
     handler.addFilter(RedactingFilter())
-    handler.setFormatter(RedactingFormatter("%(message)s"))
+    handler.setFormatter(JsonFormatter())
     root.addHandler(handler)
     root.setLevel(getattr(logging, level.upper(), logging.INFO))
     for name in ("uvicorn.access", "uvicorn.error"):

@@ -38,6 +38,23 @@ from docflow.sharepoint import SharePointClient
 logger = logging.getLogger("docflow")
 
 
+def _log_outcome(event: str, outcome: FilingOutcome) -> None:
+    """Log a finished step by ids and results only, never names, fields or document text."""
+    logger.info(
+        event,
+        extra={
+            "fields": {
+                "document_id": outcome.document_id,
+                "status": outcome.status,
+                "doc_type": outcome.doc_type,
+                "duplicate": outcome.duplicate,
+                "latency_ms": outcome.latency_ms,
+                "estimated_cost_usd": outcome.estimated_cost_usd,
+            }
+        },
+    )
+
+
 def verify_connector_api_key(provided: str | None, expected: str) -> None:
     if not provided or not hmac.compare_digest(provided.strip(), expected):
         raise UnauthorizedError("Invalid or missing X-API-Key header.")
@@ -95,7 +112,26 @@ class DocFlowService:
         self._sharepoint = sharepoint
         self._settings = settings
 
+    # Each step is logged after its transaction commits, so the log never claims a change
+    # that was rolled back.
     def classify_and_process(self, req: ClassifyDocumentRequest) -> FilingOutcome:
+        outcome = self._classify_and_process(req)
+        _log_outcome("document_classified", outcome)
+        return outcome
+
+    def complete_missing_fields(
+        self, document_id: int, req: CompleteFieldsRequest
+    ) -> FilingOutcome:
+        outcome = self._complete_missing_fields(document_id, req)
+        _log_outcome("document_fields_completed", outcome)
+        return outcome
+
+    def approve_document(self, document_id: int, req: ApproveDocumentRequest) -> FilingOutcome:
+        outcome = self._approve_document(document_id, req)
+        _log_outcome("document_approval_decided", outcome)
+        return outcome
+
+    def _classify_and_process(self, req: ClassifyDocumentRequest) -> FilingOutcome:
         t0 = time.perf_counter()
         content_hash = hashlib.sha256(req.content_text.strip().encode("utf-8")).hexdigest()
 
@@ -113,6 +149,12 @@ class DocFlowService:
                     req.filename, req.subject, req.content_text
                 )
             except ProviderError as exc:
+                # The type only: an upstream message could quote the document.
+                error = type(exc.__cause__ or exc).__name__
+                logger.warning(
+                    "provider_failed",
+                    extra={"fields": {"provider": self._provider.name, "error": error}},
+                )
                 doc = DocumentRecord(
                     source_message_id=req.source_message_id,
                     content_hash=content_hash,
@@ -188,7 +230,7 @@ class DocFlowService:
             )
             return self._record_to_outcome(doc, latency_ms=latency_ms, cost_usd=cost_usd)
 
-    def complete_missing_fields(
+    def _complete_missing_fields(
         self, document_id: int, req: CompleteFieldsRequest
     ) -> FilingOutcome:
         t0 = time.perf_counter()
@@ -228,7 +270,7 @@ class DocFlowService:
             )
             return self._record_to_outcome(doc, latency_ms=int((time.perf_counter() - t0) * 1000))
 
-    def approve_document(self, document_id: int, req: ApproveDocumentRequest) -> FilingOutcome:
+    def _approve_document(self, document_id: int, req: ApproveDocumentRequest) -> FilingOutcome:
         t0 = time.perf_counter()
         with session_scope(self._sessions) as session:
             doc = session.get(DocumentRecord, document_id, with_for_update=True)
