@@ -15,24 +15,6 @@ Recorded on a laptop with the built-in Teams and SharePoint simulator and the of
 - **Deterministic Filing & Approval Rules:** Enforces required SharePoint columns per document class (`Finance/Invoices`, `Legal/Contracts`, `Operations/PurchaseOrders`, `HR/Onboarding`) and requires human approval from $10,000 for invoices, $15,000 for purchase orders and $25,000 for contracts, whatever the document says.
 - **Zero-Key Local Workbench + Graph Swap-In:** Runs locally against a Postgres SharePoint simulator (`SHAREPOINT_BACKEND=local`) with a Teams/SharePoint Workbench UI at `/`, and switches to Microsoft Graph (`SHAREPOINT_BACKEND=graph`) and Azure AI Foundry (`PROVIDER=azure_foundry`) via env vars.
 
-## Production Readiness
-
-| Quality | What's in place | Where to look |
-|---|---|---|
-| **Security** | Approval limits and required fields are code, so text in a document can't skip them; exported Power Platform files are scrubbed of tenant details; CI scans for secrets, known vulnerabilities and code issues (CodeQL) and lists every dependency (SBOM); a [security policy](SECURITY.md) explains how to report a problem | [`filing_rules.py`](src/docflow/filing_rules.py), [`scrub_solution.py`](scripts/scrub_solution.py), [`ci.yml`](.github/workflows/ci.yml) |
-| **Resilience** | If the model fails, the document goes to a person; repeated messages file once; an out-of-date card changes nothing; each client is rate-limited | [Failure modes](#failure-modes), [`test_service.py`](tests/unit/test_service.py) |
-| **Observability** | A JSON log line for every step with latency and cost, without document content; an audit row beside it | [`service.py`](src/docflow/service.py), [`log_setup.py`](src/docflow/log_setup.py) |
-| **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres | [ADR 0005](docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md) |
-| **Maintainability** | Strict types, 85% branch coverage, 20 labelled documents scored on every pull request, and a record of each major decision | [Numbers](#numbers-measured-2026-12-20-offline-suite), [Decisions](#adrs--design-docs) |
-| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [Kill switch](docs/operations.md#pause-automation-kill-switch), [`deploy.yml`](.github/workflows/deploy.yml) |
-
-Also in place:
-
-- **Log redaction:** query strings, auth headers, API keys, emails and phone numbers are removed before a log line is written ([`test_logging.py`](tests/unit/test_logging.py)).
-- **Tenant scrub on every commit:** the scrub script runs in pre-commit and CI over everything in [`powerplatform/`](powerplatform/).
-- **CI on every pull request:** ruff, `mypy --strict`, pytest with an 80% branch coverage floor, real Postgres tests, the 20-document benchmark ([`evals/dataset.json`](evals/dataset.json)), gitleaks, pip-audit, a banned-word check, a Trivy image scan and Terraform checks ([`ci.yml`](.github/workflows/ci.yml)).
-- **Least-privilege data and keyless Azure delivery:** the app's database role has only the rights it needs ([`migrations/`](migrations/)), local ports bind to `127.0.0.1`, and deploys use pinned actions and Azure OIDC with no stored keys ([`infra/`](infra/), [`deploy.yml`](.github/workflows/deploy.yml)).
-
 ## Architecture
 ```mermaid
 flowchart LR
@@ -43,6 +25,26 @@ flowchart LR
   RULES --> SP[SharePoint Graph / Local Postgres]
 ```
 Outlook attachments and Teams uploads call the FastAPI service via the custom connector. Classification and extraction run through Azure AI Foundry (or local Fake/Ollama), deterministic Python rules gate missing fields and high-value approvals, and approved records file into SharePoint.
+
+## Tech Stack
+Microsoft Copilot Studio, Power Automate, OpenAPI 2.0 Custom Connector, Python 3.12, `uv`, FastAPI, SQLAlchemy 2.x, Alembic, PostgreSQL 16, Azure AI Foundry, Microsoft Graph, Docker, Terraform, GitHub Actions.
+
+## ADRs & Design Docs
+- Design Spec: `docs/specs/2026-12-16-docflow-copilot-powerautomate-design.md`
+- Implementation Plan: `docs/plans/2026-12-16-docflow-copilot-powerautomate-plan.md`
+- `docs/adr/0001-hybrid-copilot-studio-and-foundry-code.md`
+- `docs/adr/0002-local-sharepoint-simulator-behind-protocol.md`
+- `docs/adr/0003-deterministic-approval-and-routing-rules.md`
+- `docs/adr/0004-powerplatform-solution-scrubbing-in-ci.md`
+- `docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md`
+
+## Project Structure
+- `powerplatform/` — scrubbed Custom Connector, Copilot Studio topic & Adaptive Card, Power Automate Outlook flow
+- `src/docflow/` — FastAPI API, filing rules, Foundry/Ollama/Fake providers, SharePoint Graph/Local clients, workbench UI
+- `scripts/scrub_solution.py` — automated tenant/email leakage validator
+- `evals/` — 20-document benchmark (`dataset.json`) and measured results (`latest_results.json`)
+- `docs/specs/`, `docs/plans/`, `docs/adr/` — accepted design spec, implementation plan, and 5 ADRs
+- `infra/` — Azure Container Apps Terraform with Postgres 16 sidecar
 
 ## Quick Start
 ```bash
@@ -73,25 +75,23 @@ Open <http://127.0.0.1:8000> for the workbench. It runs on offline rules, with n
 | Avg offline latency | 11.7 ms |
 | Power Platform scrub violations | 0 |
 
-## Tech Stack
-Microsoft Copilot Studio, Power Automate, OpenAPI 2.0 Custom Connector, Python 3.12, `uv`, FastAPI, SQLAlchemy 2.x, Alembic, PostgreSQL 16, Azure AI Foundry, Microsoft Graph, Docker, Terraform, GitHub Actions.
+## Production Readiness
 
-## Project Structure
-- `powerplatform/` — scrubbed Custom Connector, Copilot Studio topic & Adaptive Card, Power Automate Outlook flow
-- `src/docflow/` — FastAPI API, filing rules, Foundry/Ollama/Fake providers, SharePoint Graph/Local clients, workbench UI
-- `scripts/scrub_solution.py` — automated tenant/email leakage validator
-- `evals/` — 20-document benchmark (`dataset.json`) and measured results (`latest_results.json`)
-- `docs/specs/`, `docs/plans/`, `docs/adr/` — accepted design spec, implementation plan, and 5 ADRs
-- `infra/` — Azure Container Apps Terraform with Postgres 16 sidecar
+| Quality | What's in place | Where to look |
+|---|---|---|
+| **Security** | Approval limits and required fields are code, so text in a document can't skip them; exported Power Platform files are scrubbed of tenant details; CI scans for secrets, known vulnerabilities and code issues (CodeQL) and lists every dependency (SBOM); a [security policy](SECURITY.md) explains how to report a problem | [`filing_rules.py`](src/docflow/filing_rules.py), [`scrub_solution.py`](scripts/scrub_solution.py), [`ci.yml`](.github/workflows/ci.yml) |
+| **Resilience** | If the model fails, the document goes to a person; repeated messages file once; an out-of-date card changes nothing; each client is rate-limited | [Failure modes](#failure-modes), [`test_service.py`](tests/unit/test_service.py) |
+| **Observability** | A JSON log line for every step with latency and cost, without document content; an audit row beside it | [`service.py`](src/docflow/service.py), [`log_setup.py`](src/docflow/log_setup.py) |
+| **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres | [ADR 0005](docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md) |
+| **Maintainability** | Strict types, 85% branch coverage, 20 labelled documents scored on every pull request, and a record of each major decision | [Numbers](#numbers-measured-2026-12-20-offline-suite), [Decisions](#adrs--design-docs) |
+| **Operational ownership** | A kill switch pauses the automation without a redeploy; a guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; failure and budget alerts | [Operating the service](docs/operations.md), [Kill switch](docs/operations.md#pause-automation-kill-switch), [`deploy.yml`](.github/workflows/deploy.yml) |
 
-## ADRs & Design Docs
-- Design Spec: `docs/specs/2026-12-16-docflow-copilot-powerautomate-design.md`
-- Implementation Plan: `docs/plans/2026-12-16-docflow-copilot-powerautomate-plan.md`
-- `docs/adr/0001-hybrid-copilot-studio-and-foundry-code.md`
-- `docs/adr/0002-local-sharepoint-simulator-behind-protocol.md`
-- `docs/adr/0003-deterministic-approval-and-routing-rules.md`
-- `docs/adr/0004-powerplatform-solution-scrubbing-in-ci.md`
-- `docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md`
+Also in place:
+
+- **Log redaction:** query strings, auth headers, API keys, emails and phone numbers are removed before a log line is written ([`test_logging.py`](tests/unit/test_logging.py)).
+- **Tenant scrub on every commit:** the scrub script runs in pre-commit and CI over everything in [`powerplatform/`](powerplatform/).
+- **CI on every pull request:** ruff, `mypy --strict`, pytest with an 80% branch coverage floor, real Postgres tests, the 20-document benchmark ([`evals/dataset.json`](evals/dataset.json)), gitleaks, pip-audit, a banned-word check, a Trivy image scan and Terraform checks ([`ci.yml`](.github/workflows/ci.yml)).
+- **Least-privilege data and keyless Azure delivery:** the app's database role has only the rights it needs ([`migrations/`](migrations/)), local ports bind to `127.0.0.1`, and deploys use pinned actions and Azure OIDC with no stored keys ([`infra/`](infra/), [`deploy.yml`](.github/workflows/deploy.yml)).
 
 ## Deploy to Azure (Optional)
 Provision the Azure Container App (with Postgres 16 sidecar and `min_replicas = 0`) from `infra/` via `terraform init && terraform apply` (set `budget_contact_emails` and `monthly_budget_amount`, in your subscription's billing currency, in a git-ignored `terraform.tfvars`; alerts go out at 50% and 100% of it), add the Azure sign-in secrets to the `production` environment and set the repository variable `AZURE_DEPLOY` to `true`. A version tag then runs CI, publishes the image to GHCR and updates the app ([`deploy.yml`](.github/workflows/deploy.yml)); without that variable, it only publishes the image. Tear down all cloud resources cleanly at any time with `terraform destroy` inside `infra/`.
