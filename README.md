@@ -15,6 +15,17 @@ Recorded on a laptop with the built-in Teams and SharePoint simulator and the of
 - **Deterministic Filing & Approval Rules:** Enforces required SharePoint columns per document class (`Finance/Invoices`, `Legal/Contracts`, `Operations/PurchaseOrders`, `HR/Onboarding`) and requires human approval from $10,000 for invoices, $15,000 for purchase orders and $25,000 for contracts, whatever the document says.
 - **Zero-Key Local Workbench + Graph Swap-In:** Runs locally against a Postgres SharePoint simulator (`SHAREPOINT_BACKEND=local`) with a Teams/SharePoint Workbench UI at `/`, and switches to Microsoft Graph (`SHAREPOINT_BACKEND=graph`) and Azure AI Foundry (`PROVIDER=azure_foundry`) via env vars.
 
+## Production Readiness
+
+| Quality | What's in place | Where to look |
+|---|---|---|
+| **Security** | Approval limits and required fields are code, so text in a document can't skip them; exported Power Platform files are scrubbed of tenant details; CI scans for secrets and known vulnerabilities | [`filing_rules.py`](src/docflow/filing_rules.py), [`scrub_solution.py`](scripts/scrub_solution.py), [`ci.yml`](.github/workflows/ci.yml) |
+| **Resilience** | If the model fails, the document goes to a person; repeated messages file once; an out-of-date card changes nothing | [Failure modes](#failure-modes), [`test_service.py`](tests/unit/test_service.py) |
+| **Observability** | A JSON log line for every step with latency and cost, without document content; an audit row beside it | [`service.py`](src/docflow/service.py), [`log_setup.py`](src/docflow/log_setup.py) |
+| **Scalability** | Scales to zero when idle and up to **one replica**, by design: the database runs beside the app and is temporary. Growing past it needs a managed Postgres | [ADR 0005](docs/adr/0005-azure-postgres-sidecar-and-least-privilege-roles.md) |
+| **Maintainability** | Strict types, 85% branch coverage, 20 labelled documents scored on every pull request, and a record of each major decision | [Numbers](#numbers-measured-2026-12-20-offline-suite), [Decisions](#adrs--design-docs) |
+| **Operational ownership** | A guide for health checks, logs, common faults, rollback and key changes; releases wait for CI; budget alerts | [Operating the service](docs/operations.md), [`deploy.yml`](.github/workflows/deploy.yml) |
+
 ## Architecture
 ```mermaid
 flowchart LR
