@@ -15,7 +15,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Documentation
 
-- Order README sections by build lifecycle
+- Add jump links under the README video
+- Order README sections by build lifecycle (#29)
 - Merge the two production sections into one (#28)
 - Show code scanning, SBOM, security policy and kill switch in the readiness table (#27)
 - Add production readiness table and operations guide (#23)
