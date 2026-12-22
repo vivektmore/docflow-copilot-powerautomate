@@ -106,4 +106,4 @@ This codebase is built for rapid enterprise customization: import the scrubbed C
 ---
 *All company names, documents, SharePoint libraries, and contacts belong to fictional Swanvik Group and use synthetic data.*
 
-**Hire me:** [LinkedIn](https://www.linkedin.com/in/vivektmore/) · vivektmore@gmail.com
+**Hire me:** [Upwork](https://www.upwork.com/freelancers/~01415381fb8bfbf8bb) · [LinkedIn](https://www.linkedin.com/in/vivektmore/) · vivektmore@gmail.com
