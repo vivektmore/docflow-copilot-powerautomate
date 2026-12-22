@@ -3,15 +3,18 @@
 from __future__ import annotations
 
 import json
+import time
+from collections.abc import Awaitable, Callable
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from sqlalchemy import select
 
 from docflow.config import STATIC_DIR, Settings
 from docflow.db import build_engine, build_session_factory, check_database_health, session_scope
 from docflow.errors import DocumentStateError, UnauthorizedError
+from docflow.guards import RateLimiter, client_key
 from docflow.models import (
     ApproveDocumentRequest,
     ClassifyDocumentRequest,
@@ -34,6 +37,7 @@ def create_app(
     settings: Settings | None = None,
     provider: FoundryProvider | None = None,
     sharepoint: SharePointClient | None = None,
+    limiter: RateLimiter | None = None,
 ) -> FastAPI:
     cfg = settings or Settings()
     configure_logging(cfg.log_level)
@@ -47,6 +51,22 @@ def create_app(
     app = FastAPI(title="Swanvik Document Flow Agent", version="1.0.1")
     app.state.engine = engine
     app.state.service = service
+    active_limiter = limiter or RateLimiter(cfg.rate_limit_per_minute)
+
+    @app.middleware("http")
+    async def rate_limit(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.url.path.startswith("/api/"):
+            key = client_key(request, cfg.trusted_proxy_hops)
+            now = time.monotonic()
+            if not active_limiter.allow(key, now):
+                return JSONResponse(
+                    {"detail": "Rate limit exceeded"},
+                    status_code=429,
+                    headers={"Retry-After": str(active_limiter.retry_after(key, now))},
+                )
+        return await call_next(request)
 
     def _require_key(x_api_key: str | None) -> None:
         try:
@@ -66,6 +86,7 @@ def create_app(
             "status": "ok",
             "provider": active_provider.name,
             "sharepoint_backend": active_sp.name,
+            "automation": "paused" if cfg.automation_paused else "on",
         }
 
     @app.post("/api/v1/documents/classify", response_model=FilingOutcome)
@@ -74,6 +95,11 @@ def create_app(
         x_api_key: str | None = Header(default=None),
     ) -> FilingOutcome:
         _require_key(x_api_key)
+        if cfg.automation_paused:
+            # Kill switch: nothing is classified or filed; the sender keeps the document.
+            raise HTTPException(
+                status_code=503, detail="Automatic filing is paused; please file it by hand"
+            )
         return service.classify_and_process(req)
 
     @app.post("/api/v1/documents/{document_id}/complete", response_model=FilingOutcome)
