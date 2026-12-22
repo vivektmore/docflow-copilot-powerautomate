@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 import pytest
 from sqlalchemy.orm import Session, sessionmaker
 
 from docflow.config import Settings
 from docflow.errors import DocumentStateError, ProviderError
+from docflow.log_setup import JsonFormatter
 from docflow.models import (
     ApproveDocumentRequest,
     ClassifyDocumentRequest,
@@ -87,7 +89,9 @@ def test_missing_fields_then_high_value_approval_then_filed(service: DocFlowServ
 
 
 def test_provider_failure_routes_safely_to_manual_review(
-    session_factory: sessionmaker[Session], settings: Settings
+    session_factory: sessionmaker[Session],
+    settings: Settings,
+    caplog: pytest.LogCaptureFixture,
 ) -> None:
     class _BrokenProvider:
         name = "broken"
@@ -103,6 +107,11 @@ def test_provider_failure_routes_safely_to_manual_review(
     out = svc.classify_and_process(ClassifyDocumentRequest(filename="a.pdf", content_text="hello"))
     assert out.status == "manual_review"
     assert out.target_library == "Intake/ManualReview"
+    # The failure alert in infra/main.tf searches the log for this text.
+    lines = "\n".join(JsonFormatter().format(record) for record in caplog.records)
+    alert = Path("infra/main.tf").read_text(encoding="utf-8")
+    assert '"message": "provider_failed"' in lines
+    assert '"message": "provider_failed"' in alert
 
 
 def test_each_step_logs_one_event_without_document_content(
